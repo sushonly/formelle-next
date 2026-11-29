@@ -59,7 +59,7 @@ export default function CartDrawer() {
 
     const orderItems = items.map(i => ({ name: i.name, size: i.size, qty: i.qty, price: i.price }))
     const lines = items.map(i => `- ${i.name} (${i.size}) x${i.qty} = Rs.${(i.price * i.qty).toLocaleString('en-IN')}`).join('\n')
-    const msg = `Hi Formelle! I'd like to place an order:\n\n*ORDER DETAILS*\n${lines}${coupon ? `\nDiscount (${coupon.code}) = -Rs.${discount.toLocaleString('en-IN')}` : ''}\n\n*Total: Rs.${finalTotal.toLocaleString('en-IN')}*\n\n*DELIVERY ADDRESS*\nName: ${firstName} ${lastName}\nPhone: ${phone}${email ? '\nEmail: ' + email : ''}\nAddress: ${address1}${address2 ? ', ' + address2 : ''}\n${city}, ${state} - ${pincode}\n\nPlease share your UPI ID to complete payment. Thank you!`
+    const msg = `Hi Formelle! I'd like to place an order:\n\n*ORDER DETAILS*\n${lines}${coupon ? `\nDiscount (${coupon.code}) = -Rs.${discount.toLocaleString('en-IN')}` : ''}\n\n*Total: Rs.${finalTotal.toLocaleString('en-IN')}*\n\n*DELIVERY ADDRESS*\nName: ${firstName} ${lastName}\nPhone: ${phone}${email ? '\nEmail: ' + email : ''}\nAddress: ${address1}${address2 ? ', ' + address2 : ''}\n${city}, ${state} - ${pincode}\n\n*To complete payment*\nPay Rs.${finalTotal.toLocaleString('en-IN')} by UPI to *sushonly@okhdfcbank*\nor GPay / PhonePe to *96434 54955*\nWe'll confirm your order once payment is received. Thank you.`
 
     // Save the order in the background, then open WhatsApp straight from the tap
     supabase.from('orders').insert([{
@@ -185,7 +185,7 @@ export default function CartDrawer() {
               </div>
               <div className="wa-info">
                 <div className="wa-info-icon">💬</div>
-                <div className="wa-info-text"><strong>How it works</strong>WhatsApp opens with your full order pre-filled. Send it and we reply with our UPI ID.</div>
+                <div className="wa-info-text"><strong>How it works</strong>WhatsApp opens with your order and our payment details. Pay by UPI, and we confirm your order.</div>
               </div>
               <button className="btn-wa" onClick={sendToWhatsApp} disabled={submitting}>
                 {submitting ? 'Saving…' : '✅  Confirm Order on WhatsApp'}
