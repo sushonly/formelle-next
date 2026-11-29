@@ -149,7 +149,7 @@ export default function ProductDetail({ product, relatedProducts }: { product: P
     }
 
     const orderItems = [{ name: product.name, size: selectedSize, qty: 1, price: product.price }]
-    const msg = `Hi Formelle, I'd like to place an order.\n\n*ORDER DETAILS*\n- ${product.name} (${selectedSize}) = Rs.${price}${coupon ? `\nDiscount (${coupon.code}) = -Rs.${discount.toLocaleString('en-IN')}` : ''}\n\n*Total: Rs.${finalPrice}*\n\n*DELIVERY ADDRESS*\n${firstName} ${lastName}\n${phone}${email ? '\n' + email : ''}\n${address1}${address2 ? ', ' + address2 : ''}\n${city}, ${state} - ${pincode}\n\n*To complete payment*\nPay Rs.${finalPrice} by UPI to *sushonly@okhdfcbank*\nor GPay / PhonePe to *96434 54955*\nPrefer cash on delivery? Reply *COD*.\n\nWe'll confirm your order once payment is received. Card and netbanking payments are coming soon. Thank you.`
+    const msg = `Hi Formelle, I'd like to place an order.\n\n*ORDER DETAILS*\n- ${product.name} (${selectedSize}) = Rs.${price}${coupon ? `\nDiscount (${coupon.code}) = -Rs.${discount.toLocaleString('en-IN')}` : ''}\n\n*Total: Rs.${finalPrice}*\n\n*DELIVERY ADDRESS*\n${firstName} ${lastName}\n${phone}${email ? '\n' + email : ''}\n${address1}${address2 ? ', ' + address2 : ''}\n${city}, ${state} - ${pincode}\n\n*To complete payment*\nPay Rs.${finalPrice} by UPI to *sushonly@okhdfcbank*\nor GPay / PhonePe to *96434 54955*\nWe'll confirm your order once payment is received. Card and netbanking payments are coming soon. Thank you.`
 
     // Save the order in the background, then open WhatsApp straight from the tap
     supabase.from('orders').insert([{
@@ -443,7 +443,7 @@ export default function ProductDetail({ product, relatedProducts }: { product: P
               <p className="checkout-section-title">Payment</p>
               <div className="wa-info">
                 <div className="wa-info-icon">💬</div>
-                <div className="wa-info-text"><strong>How it works</strong>WhatsApp opens with your order and our payment details. For now we take UPI or cash on delivery. Card payments are coming soon.</div>
+                <div className="wa-info-text"><strong>How it works</strong>WhatsApp opens with your order and our payment details.</div>
               </div>
               <p className="secure-note" style={{ marginBottom: '12px' }}>Free returns within 3 days and free exchanges within 7 days of delivery.</p>
               <button className="btn-wa" onClick={sendToWhatsApp}>✅ &nbsp; Confirm Order on WhatsApp</button>
