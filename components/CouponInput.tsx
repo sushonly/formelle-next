@@ -26,7 +26,7 @@ export default function CouponInput({
   if (applied) {
     return (
       <div className="coupon-applied">
-        <span><strong>{applied.code}</strong> applied · {applied.percent}% off</span>
+        <span><strong>{applied.code}</strong> applied · {applied.label}</span>
         <button type="button" className="coupon-remove" onClick={() => { setCode(''); onRemove() }}>Remove</button>
       </div>
     )
