@@ -9,7 +9,7 @@ interface Coupon {
 }
 
 const COUPONS: Record<string, Coupon> = {
-  FORMELLE10: { percent: 10, expires: '2026-11-31' },
+  FORMELLE10: { percent: 10, expires: '2026-12-31' },
   EARLY500: { flat: 500 },
 }
 
