@@ -51,6 +51,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <CartProvider>
           <MetaPixel />
+          <AttributionCapture />
           {children}
           <CartDrawer />
              <ExitIntent />
