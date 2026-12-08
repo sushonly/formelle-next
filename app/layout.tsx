@@ -5,6 +5,7 @@ import Script from 'next/script'
 import './globals.css'
 import MetaPixel from "@/components/MetaPixel";
 import ExitIntent from '@/components/ExitIntent'
+import AttributionCapture from '@/components/AttributionCapture'
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://www.formellewear.com'),
