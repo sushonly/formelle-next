@@ -169,7 +169,33 @@ input,select,textarea{font-family:var(--fb);}
 .loading-row td{padding:40px;text-align:center;}
 .spinner{width:24px;height:24px;border:2px solid rgba(17,17,17,0.1);border-top-color:var(--noir);border-radius:50%;animation:spin 0.7s linear infinite;display:inline-block;}
 @keyframes spin{to{transform:rotate(360deg);}}
-@media(max-width:900px){:root{--sidebar-w:0px;}.sidebar{display:none;}.main{margin-left:0;padding:20px;}.stats-grid{grid-template-columns:repeat(2,1fr);}.form-row{grid-template-columns:1fr;}}
+/* WhatsApp messages, tracking, mobile nav */
+.order-tracking{display:flex;gap:8px;flex-wrap:wrap;align-items:center;border-top:var(--border);padding-top:12px;margin-top:12px;}
+.order-tracking input{flex:1 1 140px;padding:7px 10px;border:var(--border);background:var(--parchment);font-size:12px;outline:none;min-width:0;}
+.order-tracking input:focus{border-color:var(--noir);}
+.wa-block{border-top:var(--border);padding-top:12px;margin-top:12px;}
+.wa-label{font-size:9px;letter-spacing:2px;text-transform:uppercase;font-weight:600;color:var(--accent);margin-bottom:8px;}
+.wa-btns{display:flex;flex-wrap:wrap;gap:6px;align-items:center;}
+.wa-btn{padding:8px 12px;font-size:10px;letter-spacing:1px;font-weight:500;background:var(--parchment);color:var(--noir);border:var(--border);cursor:pointer;}
+.wa-btn:hover{border-color:var(--noir);}
+.wa-btn.sent{background:var(--white);color:rgba(44,44,42,0.55);}
+.wa-btn.sent::after{content:' ✓';}
+.wa-more{padding:7px 8px;font-size:10px;border:var(--border);background:var(--white);color:var(--charcoal);}
+.wa-nophone{font-size:11px;color:var(--red);}
+#waModal .modal-panel{width:520px;}
+#waText{width:100%;min-height:340px;padding:14px;border:var(--border);background:var(--parchment);font-size:13px;line-height:1.6;outline:none;resize:vertical;}
+#waText:focus{border-color:var(--noir);}
+.wa-to{font-size:12px;margin-bottom:12px;color:var(--charcoal);}
+.wa-warn{font-size:11px;color:var(--orange);margin-top:10px;display:none;}
+.wa-hint{font-size:11px;color:rgba(44,44,42,0.55);margin-top:10px;line-height:1.5;}
+.mobile-nav{display:none;}
+.signout-link{background:none;border:none;color:var(--accent-light);text-decoration:underline;font-size:10px;letter-spacing:1px;padding:0;cursor:pointer;}
+@media(max-width:900px){:root{--sidebar-w:0px;}.sidebar{display:none;}.main{margin-left:0;padding:20px;}
+.mobile-nav{display:flex;gap:4px;margin:-4px 0 20px;border-bottom:var(--border);align-items:center;}
+.mnav-item{background:none;border:none;padding:10px 10px;font-size:10px;letter-spacing:1.5px;text-transform:uppercase;font-weight:500;color:rgba(44,44,42,0.5);}
+.mnav-item.active{color:var(--noir);border-bottom:2px solid var(--noir);}
+.mobile-nav .signout-link{margin-left:auto;color:var(--accent);}
+#waModal .modal-panel{width:100vw;}.stats-grid{grid-template-columns:repeat(2,1fr);}.form-row{grid-template-columns:1fr;}}
 </style>
 </head>
 <body>
@@ -178,9 +204,10 @@ input,select,textarea{font-family:var(--fb);}
   <div class="login-box">
     <div class="login-logo">Formelle</div>
     <div class="login-sub">Admin Panel</div>
-    <input type="password" id="loginPass" placeholder="Enter password" onkeydown="if(event.key==='Enter')login()">
-    <button class="btn-login" onclick="login()">Enter</button>
-    <div class="login-error" id="loginError">Incorrect password. Try again.</div>
+    <input type="email" id="loginEmail" placeholder="Email" autocomplete="username">
+    <input type="password" id="loginPass" placeholder="Password" autocomplete="current-password" onkeydown="if(event.key==='Enter')login()">
+    <button class="btn-login" id="loginBtn" onclick="login()">Sign in</button>
+    <div class="login-error" id="loginError">That email and password didn't match. Try again.</div>
   </div>
 </div>
 
@@ -203,11 +230,18 @@ input,select,textarea{font-family:var(--fb);}
     </nav>
     <div class="sidebar-footer">
       <a href="/" target="_blank">View website ↗</a><br><br>
-      <span id="sidebarConnStatus">Connecting…</span>
+      <span id="sidebarConnStatus">Connecting…</span><br><br>
+      <button class="signout-link" onclick="signOut()">Sign out</button>
     </div>
   </aside>
 
   <main class="main">
+    <nav class="mobile-nav">
+      <button class="mnav-item active" data-view="products" onclick="showView('products',this)">Products</button>
+      <button class="mnav-item" data-view="orders" onclick="showView('orders',this)">Orders</button>
+      <button class="mnav-item" data-view="testimonials" onclick="showView('testimonials',this)">Testimonials</button>
+      <button class="signout-link" onclick="signOut()">Sign out</button>
+    </nav>
     <div id="view-products">
       <div class="topbar">
         <div class="page-title">Products</div>
@@ -430,12 +464,30 @@ input,select,textarea{font-family:var(--fb);}
   </div>
 </div>
 
+<div class="modal-backdrop" id="waModal" onclick="if(event.target===this)closeWaModal()">
+  <div class="modal-panel">
+    <div class="modal-header">
+      <div class="modal-title" id="waTitle">WhatsApp message</div>
+      <button class="modal-close" onclick="closeWaModal()">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="wa-to" id="waTo"></div>
+      <textarea id="waText" oninput="checkWaText()"></textarea>
+      <div class="wa-warn" id="waWarn">Some [brackets] still need filling in before you send.</div>
+      <div class="wa-hint">Edit anything here first. WhatsApp opens with this text in her chat; nothing is sent until you press send there.</div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeWaModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="openWhatsAppMessage()">Open in WhatsApp</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
 const SUPABASE_URL      = 'https://psdaycsuawyoqtppbgec.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBzZGF5Y3N1YXd5b3F0cHBiZ2VjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg2NDY0MjAsImV4cCI6MjA5NDIyMjQyMH0.DQ-vJh12vBz0gS-zOzPNzF43Hpze_9csTahGYsQEmQE';
-const ADMIN_PASSWORD    = 'formelle2026';
 
 const { createClient } = supabase;
 const db = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
@@ -448,25 +500,38 @@ let fabricTags    = [];
 let soldOutSizes  = [];
 let imageSlots    = ['','','',''];
 
-function login() {
-  const pw = document.getElementById('loginPass').value;
-  if (pw === ADMIN_PASSWORD) {
-    localStorage.setItem('fmAdmin','1');
-    document.getElementById('loginScreen').style.display = 'none';
-    document.getElementById('app').style.display = 'block';
-    initApp();
-  } else {
+async function login() {
+  const email = document.getElementById('loginEmail').value.trim();
+  const password = document.getElementById('loginPass').value;
+  const btn = document.getElementById('loginBtn');
+  document.getElementById('loginError').style.display = 'none';
+  btn.disabled = true; btn.textContent = 'Signing in…';
+  const { error } = await db.auth.signInWithPassword({ email, password });
+  btn.disabled = false; btn.textContent = 'Sign in';
+  if (error) {
     document.getElementById('loginError').style.display = 'block';
     document.getElementById('loginPass').value = '';
+    return;
   }
+  document.getElementById('loginPass').value = '';
+  enterApp();
 }
 
-function checkLogin() {
-  if (localStorage.getItem('fmAdmin') === '1') {
-    document.getElementById('loginScreen').style.display = 'none';
-    document.getElementById('app').style.display = 'block';
-    initApp();
-  }
+function enterApp() {
+  localStorage.removeItem('fmAdmin'); // old password flag, no longer used
+  document.getElementById('loginScreen').style.display = 'none';
+  document.getElementById('app').style.display = 'block';
+  initApp();
+}
+
+async function checkLogin() {
+  const { data } = await db.auth.getSession();
+  if (data && data.session) enterApp();
+}
+
+async function signOut() {
+  await db.auth.signOut();
+  location.reload();
 }
 
 async function initApp() { await loadProducts(); checkConnection(); }
@@ -482,7 +547,8 @@ async function checkConnection() {
 
 function showView(view, btn) {
   document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
-  btn.classList.add('active');
+  document.querySelectorAll('.mnav-item').forEach(n => n.classList.toggle('active', n.dataset.view === view));
+  if (btn.classList.contains('nav-item')) btn.classList.add('active');
   document.getElementById('view-products').style.display     = view === 'products'     ? 'block' : 'none';
   document.getElementById('view-orders').style.display       = view === 'orders'       ? 'block' : 'none';
   document.getElementById('view-testimonials').style.display = view === 'testimonials' ? 'block' : 'none';
@@ -702,29 +768,324 @@ async function saveProduct() {
   showToast(editingId?'Product updated!':'Product added!','success'); closeProductModal(); await loadProducts();
 }
 
-async function loadOrders() {
-  document.getElementById('ordersContainer').innerHTML='<div style="padding:40px;text-align:center"><div class="spinner"></div></div>';
-  const {data,error}=await db.from('orders').select('*').order('created_at',{ascending:false});
-  if(error){document.getElementById('ordersContainer').innerHTML='<p style="padding:40px;text-align:center;color:rgba(44,44,42,0.5)">Could not load orders.</p>';return;}
-  if(!data||!data.length){document.getElementById('ordersContainer').innerHTML=`<div class="empty-state"><div class="empty-icon">◇</div><p>No orders yet.</p></div>`;return;}
-  const statuses=['pending','confirmed','shipped','delivered','cancelled'];
-  document.getElementById('ordersContainer').innerHTML=data.map(o=>{
-    const items=Array.isArray(o.items)?o.items:[];
-    const date=new Date(o.created_at).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'});
-    return `<div class="order-card">
-      <div class="order-header"><div><div class="order-id">Order #${o.id}</div><div class="order-date">${date}</div></div>
-      <select class="status-select" onchange="updateOrderStatus(${o.id},this.value)">${statuses.map(s=>`<option value="${s}" ${o.status===s?'selected':''}>${s.charAt(0).toUpperCase()+s.slice(1)}</option>`).join('')}</select></div>
-      <div class="order-customer"><strong>${o.customer_name||'—'}</strong> · ${o.phone||'—'}</div>
-      <div class="order-address">${[o.address,o.city,o.state,o.pincode].filter(Boolean).join(', ')}</div>
-      <div class="order-items-list">${items.map(i=>`<div class="order-item-row"><span>${i.qty||1}× ${i.name||'—'} ${i.size?'('+i.size+')':''}</span><span>₹${((i.price||0)*(i.qty||1)).toLocaleString('en-IN')}</span></div>`).join('')}</div>
-      <div class="order-total-row"><span>Total</span><span>₹${(o.total||0).toLocaleString('en-IN')}</span></div>
-    </div>`;
-  }).join('');
+/* ===== ORDERS ===== */
+// Fixed details used in the WhatsApp messages. Change them here if they change.
+const WA_SETTINGS = {
+  upi: 'sushonly@okhdfcbank',
+  gpay: '96434 54955',
+  dispatch: '1 to 2 working days',
+  delivery: '5 to 7 days',              // typical courier time after dispatch
+  exchangeWindow: '7 days',             // shipping page says 7-day exchanges; the delivered email says 4 days. Keep these matching.
+  refundTime: '[3 to 5 working days]',  // fill in your real refund time, then remove the brackets
+};
+
+const ORDER_STATUSES = ['pending','confirmed','shipped','delivered','cancelled','refunded','returned'];
+let allOrders = [];
+
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const inr = n => '₹' + Number(n || 0).toLocaleString('en-IN');
+const orderRef = id => 'FM-' + String(id).padStart(4, '0');
+const firstNameOf = o => String(o.customer_name || '').trim().split(/\s+/)[0] || 'there';
+const isCOD = o => /^(cod|cash)/i.test(String(o.payment_mode || '').trim());
+const itemLines = o => (Array.isArray(o.items) ? o.items : [])
+  .map(i => `${i.name || 'Piece'}${i.size ? ' (' + i.size + ')' : ''}${(i.qty || 1) > 1 ? ' × ' + i.qty : ''}`).join('\n') || '[Item]';
+const productNames = o => {
+  const names = (Array.isArray(o.items) ? o.items : []).map(i => i.name).filter(Boolean);
+  if (!names.length) return '[product name]';
+  return names.length === 1 ? names[0] : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
+};
+const dayDate = d => d.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Kolkata' });
+
+// WhatsApp needs the full number with country code, digits only
+function waNumber(phone) {
+  let d = String(phone || '').replace(/\D/g, '');
+  if (d.length === 11 && d.startsWith('0')) d = d.slice(1);
+  if (d.length === 10) d = '91' + d;
+  return d.length >= 11 ? d : '';
 }
 
-async function updateOrderStatus(id,status) {
-  const {error}=await db.from('orders').update({status}).eq('id',id);
-  if(error) showToast('Update failed','error'); else showToast('Status updated','success');
+// The 13 messages from "Formelle WhatsApp Order Templates". [Brackets] are left for you to fill in.
+const WA_MESSAGES = {
+  received: { label: 'Order received', build: o => isCOD(o) ?
+`Hello ${firstNameOf(o)},
+
+We have your order. Thank you.
+
+*Order ${orderRef(o.id)}*
+${itemLines(o)}
+Total: ${inr(o.total)}, to pay in cash on delivery.
+
+We will confirm it here shortly, and then begin preparing your piece.
+
+— Formelle` :
+`Hello ${firstNameOf(o)},
+
+We have your order. Thank you.
+
+*Order ${orderRef(o.id)}*
+${itemLines(o)}
+Total: ${inr(o.total)}
+
+To confirm it, please pay ${inr(o.total)} by UPI to *${WA_SETTINGS.upi}* (or GPay / PhonePe to *${WA_SETTINGS.gpay}*) and send the payment screenshot here.
+
+Once we see it, we begin preparing your piece.
+
+— Formelle` },
+
+  payreminder: { label: 'Payment reminder', build: o => {
+    const hold = new Date(new Date(o.created_at).getTime() + 2 * 86400000);
+    return `Hello ${firstNameOf(o)}, a quiet note on order ${orderRef(o.id)}.
+
+We are holding it for you until ${dayDate(hold)}. ${inr(o.total)} by UPI to ${WA_SETTINGS.upi} confirms it.
+
+If you have a question about fit or fabric first, ask here. A person reads every message.
+
+— Formelle`; } },
+
+  orderconfirm: { label: 'Order confirmed', build: o => isCOD(o) ?
+`Confirmed, ${firstNameOf(o)}. Thank you.
+
+*Order ${orderRef(o.id)}*
+${itemLines(o)}
+${inr(o.total)} to pay in cash on delivery
+
+We are preparing it now. It leaves us within ${WA_SETTINGS.dispatch}, and we will send tracking the moment it does.
+
+— Formelle` :
+`Payment received, ${firstNameOf(o)}. Thank you.
+
+Your order is confirmed.
+
+*Order ${orderRef(o.id)}*
+${itemLines(o)}
+${inr(o.total)} paid
+
+We are preparing it now. It leaves us within ${WA_SETTINGS.dispatch}, and we will send tracking the moment it does.
+
+Keep this message as your receipt.${o.email ? ` A copy has also gone to ${o.email}, and every update from here, including tracking, will reach you there too.` : ''}
+
+— Formelle` },
+
+  shipped: { label: 'Shipped', build: o =>
+`On its way to you, ${firstNameOf(o)}.
+
+Order ${orderRef(o.id)} has left us with ${o.courier || '[courier]'}.
+
+Tracking number: ${o.tracking_number || '[tracking number]'}${o.tracking_url ? '\nTrack it here: ' + o.tracking_url : ''}
+Delivery usually takes ${WA_SETTINGS.delivery}.${isCOD(o) ? `\n\nPlease keep ${inr(o.total)} in cash ready for the courier.` : ''}
+
+The courier may call before arriving, so keep your phone close on the day.
+
+— Formelle` },
+
+  outfordelivery: { label: 'Out for delivery', build: o =>
+`Hello ${firstNameOf(o)}, order ${orderRef(o.id)} is out for delivery today with ${o.courier || '[courier]'}.
+
+If you won't be in, reply here and we will ask them to come another day.
+
+— Formelle` },
+
+  delivered: { label: 'Delivered', build: o =>
+`Delivered, ${firstNameOf(o)}.
+
+Your ${productNames(o)} ${(o.items || []).length > 1 ? 'are' : 'is'} with you. We hope it feels like yours the moment you put it on.
+
+A note on care: dry clean or gentle wash, warm iron on the reverse, never tumble dry.
+
+If anything about the fit isn't right, reply here within ${WA_SETTINGS.exchangeWindow} and we will sort it with you.
+
+— Formelle` },
+
+  checkin: { label: 'Check-in', build: o =>
+`Hello ${firstNameOf(o)}, it has been a few days with your ${productNames(o)}.
+
+How has it worn so far? A meeting, a long day, the commute, whatever it has seen.
+
+If you have a minute, a line or two would mean a great deal to us. And if you would like to share a photo, send it here or tag @formellewear.
+
+— Formelle` },
+
+  cancelrequest: { label: 'Cancelled (her request)', build: o => {
+    const paid = !isCOD(o) && (o.confirmed_at || ['confirmed','shipped','delivered','refunded'].includes(o.status));
+    return `Done, ${firstNameOf(o)}. Order ${orderRef(o.id)} is cancelled.
+${paid ? `\nYour refund of ${inr(o.amount_paid || o.total)} goes back to the UPI account you paid from within ${WA_SETTINGS.refundTime}. We will message you the moment it is sent.\n` : ''}
+If it was the size or the fit, tell us. It helps us make the next piece better.
+
+— Formelle`; } },
+
+  cancelunpaid: { label: 'Cancelled (unpaid)', build: o =>
+`Hello ${firstNameOf(o)}, we have released order ${orderRef(o.id)} as payment didn't come through. Nothing has been charged.
+
+If you would still like the piece, reply here and we will check it is available for you.
+
+— Formelle` },
+
+  cancelstock: { label: "Can't fulfil", build: o =>
+`${firstNameOf(o)}, we are sorry. We can't fulfil order ${orderRef(o.id)}: the [product name] in [size] was gone before we could set it aside for you.
+
+Your full refund of ${inr(o.amount_paid || o.total)} is on its way to the UPI account you paid from and should reach you within ${WA_SETTINGS.refundTime}.
+
+We have noted your size and will message you here the moment it is back.
+
+— Formelle` },
+
+  refunded: { label: 'Refund sent', build: o =>
+`Hello ${firstNameOf(o)}, your refund of ${inr(o.amount_paid || o.total)} for order ${orderRef(o.id)} has been sent.
+
+UPI reference: [UTR number]
+
+It can take up to 24 hours to show in your account. If it hasn't arrived by [date], reply here and we will trace it.
+
+— Formelle` },
+
+  delay: { label: 'Delay', build: o =>
+`${firstNameOf(o)}, an update on order ${orderRef(o.id)}: it is taking longer than we said.
+
+[Reason, one line: e.g. The courier has a backlog in your city. / We are giving it a final press before it leaves.]
+
+New expected date: [date]. We would rather tell you now than have you wonder.
+
+— Formelle` },
+
+  missed: { label: 'Missed delivery', build: o =>
+`Hello ${firstNameOf(o)}, the courier tried to deliver order ${orderRef(o.id)} today but couldn't reach you.
+
+They will try again [tomorrow / on date]. If another time or address suits you better, reply here and we will pass it on.
+
+— Formelle` },
+};
+
+// Which messages show as buttons at each status. Every message is also in the "Other message" list.
+const WA_BY_STATUS = {
+  pending:   ['received', 'payreminder', 'cancelunpaid', 'cancelrequest'],
+  confirmed: ['orderconfirm', 'delay', 'cancelrequest', 'cancelstock'],
+  shipped:   ['shipped', 'outfordelivery', 'missed', 'delay'],
+  delivered: ['delivered', 'checkin'],
+  cancelled: ['refunded', 'cancelrequest'],
+  refunded:  ['refunded'],
+  returned:  ['refunded'],
+};
+
+// Remembers on this device which messages you've opened for each order, so buttons show a tick
+const sentKey = 'fmWaSent';
+function sentFor(id) { try { return JSON.parse(localStorage.getItem(sentKey) || '{}')[id] || []; } catch { return []; } }
+function markSent(id, key) {
+  try {
+    const all = JSON.parse(localStorage.getItem(sentKey) || '{}');
+    all[id] = Array.from(new Set([...(all[id] || []), key]));
+    localStorage.setItem(sentKey, JSON.stringify(all));
+  } catch {}
+}
+
+async function loadOrders() {
+  const box = document.getElementById('ordersContainer');
+  box.innerHTML = '<div style="padding:40px;text-align:center"><div class="spinner"></div></div>';
+  const { data, error } = await db.from('orders').select('*').order('created_at', { ascending: false });
+  if (error) { box.innerHTML = '<p style="padding:40px;text-align:center;color:rgba(44,44,42,0.5)">Could not load orders. Sign out and sign in again.</p>'; return; }
+  allOrders = data || [];
+  if (!allOrders.length) { box.innerHTML = `<div class="empty-state"><div class="empty-icon">◇</div><p>No orders yet.</p></div>`; return; }
+  box.innerHTML = allOrders.map(renderOrderCard).join('');
+}
+
+function renderOrderCard(o) {
+  const items = Array.isArray(o.items) ? o.items : [];
+  const date = new Date(o.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+  const status = o.status || 'pending';
+  const sent = sentFor(o.id);
+  const shown = WA_BY_STATUS[status] || [];
+  const others = Object.keys(WA_MESSAGES).filter(k => !shown.includes(k));
+  const hasPhone = !!waNumber(o.phone);
+  const showTracking = ['confirmed', 'shipped'].includes(status);
+  return `<div class="order-card" id="order-${o.id}">
+    <div class="order-header"><div><div class="order-id">${orderRef(o.id)}${isCOD(o) ? ' · COD' : ''}</div><div class="order-date">${date}</div></div>
+    <select class="status-select" onchange="updateOrderStatus(${o.id},this.value,this)">${ORDER_STATUSES.map(s => `<option value="${s}" ${status === s ? 'selected' : ''}>${s.charAt(0).toUpperCase() + s.slice(1)}</option>`).join('')}</select></div>
+    <div class="order-customer"><strong>${esc(o.customer_name || '—')}</strong> · ${esc(o.phone || '—')}${o.email ? ' · ' + esc(o.email) : ''}</div>
+    <div class="order-address">${esc([o.address, o.city, o.state, o.pincode].filter(Boolean).join(', '))}</div>
+    <div class="order-items-list">${items.map(i => `<div class="order-item-row"><span>${i.qty || 1}× ${esc(i.name || '—')} ${i.size ? '(' + esc(i.size) + ')' : ''}</span><span>${inr((i.price || 0) * (i.qty || 1))}</span></div>`).join('')}</div>
+    <div class="order-total-row"><span>Total</span><span>${inr(o.total)}</span></div>
+    ${showTracking ? `<div class="order-tracking">
+      <input id="courier-${o.id}" placeholder="Courier" value="${esc(o.courier || '')}">
+      <input id="awb-${o.id}" placeholder="Tracking number" value="${esc(o.tracking_number || '')}">
+      <input id="turl-${o.id}" placeholder="Tracking link (optional)" value="${esc(o.tracking_url || '')}">
+      <button class="btn btn-secondary btn-sm" onclick="saveTracking(${o.id})">Save tracking</button>
+    </div>` : ''}
+    <div class="wa-block">
+      <div class="wa-label">WhatsApp</div>
+      ${hasPhone ? `<div class="wa-btns">
+        ${shown.map(k => `<button class="wa-btn ${sent.includes(k) ? 'sent' : ''}" onclick="openWaModal(${o.id},'${k}')">${esc(WA_MESSAGES[k].label)}</button>`).join('')}
+        <select class="wa-more" onchange="if(this.value){openWaModal(${o.id},this.value);this.value='';}">
+          <option value="">Other message…</option>
+          ${others.map(k => `<option value="${k}">${esc(WA_MESSAGES[k].label)}${sent.includes(k) ? ' ✓' : ''}</option>`).join('')}
+        </select>
+      </div>` : `<div class="wa-nophone">No valid phone number on this order.</div>`}
+    </div>
+  </div>`;
+}
+
+async function updateOrderStatus(id, status, sel) {
+  const o = allOrders.find(x => x.id === id);
+  // The shipped email waits for a tracking number, so ask for it first
+  if (status === 'shipped' && !(o && o.tracking_number)) {
+    showToast('Save the tracking number first', 'error');
+    if (sel && o) sel.value = o.status || 'pending';
+    return;
+  }
+  if (status === 'confirmed' && o && o.status === 'pending' && !confirm(`Mark ${orderRef(id)} as paid? This sends her the receipt email.`)) {
+    if (sel) sel.value = o.status;
+    return;
+  }
+  const { data, error } = await db.from('orders').update({ status }).eq('id', id).select().single();
+  if (error || !data) { showToast('Update failed', 'error'); if (sel && o) sel.value = o.status || 'pending'; return; }
+  Object.assign(o, data);
+  document.getElementById('order-' + id).outerHTML = renderOrderCard(o);
+  showToast('Status updated', 'success');
+}
+
+async function saveTracking(id) {
+  const courier = document.getElementById('courier-' + id).value.trim();
+  const tracking_number = document.getElementById('awb-' + id).value.trim();
+  const tracking_url = document.getElementById('turl-' + id).value.trim();
+  if (!courier || !tracking_number) { showToast('Add the courier and tracking number', 'error'); return; }
+  const { data, error } = await db.from('orders')
+    .update({ courier, tracking_number, tracking_url: tracking_url || null }).eq('id', id).select().single();
+  if (error || !data) { showToast('Could not save tracking', 'error'); return; }
+  Object.assign(allOrders.find(x => x.id === id), data);
+  showToast('Tracking saved', 'success');
+}
+
+let waCurrent = null;
+
+function openWaModal(id, key) {
+  const o = allOrders.find(x => x.id === id);
+  const msg = WA_MESSAGES[key];
+  if (!o || !msg) return;
+  waCurrent = { id, key, phone: waNumber(o.phone) };
+  document.getElementById('waTitle').textContent = msg.label;
+  document.getElementById('waTo').innerHTML = `To <strong>${esc(o.customer_name || '—')}</strong> · +${esc(waCurrent.phone)} · ${orderRef(o.id)}`;
+  document.getElementById('waText').value = msg.build(o);
+  checkWaText();
+  document.getElementById('waModal').classList.add('open');
+}
+
+function closeWaModal() {
+  document.getElementById('waModal').classList.remove('open');
+  waCurrent = null;
+}
+
+function checkWaText() {
+  const open = /\[[^\]]+\]/.test(document.getElementById('waText').value);
+  document.getElementById('waWarn').style.display = open ? 'block' : 'none';
+}
+
+function openWhatsAppMessage() {
+  if (!waCurrent) return;
+  const text = document.getElementById('waText').value.trim();
+  if (/\[[^\]]+\]/.test(text) && !confirm('Some [brackets] are still unfilled. Open WhatsApp anyway?')) return;
+  window.open(`https://wa.me/${waCurrent.phone}?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+  markSent(waCurrent.id, waCurrent.key);
+  const o = allOrders.find(x => x.id === waCurrent.id);
+  if (o) document.getElementById('order-' + o.id).outerHTML = renderOrderCard(o);
+  closeWaModal();
 }
 
 let toastTimer;
