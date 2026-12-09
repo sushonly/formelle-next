@@ -9,6 +9,7 @@ import { checkCoupon } from '@/lib/coupons'
 import { track, gaItem, newOrderRef } from '@/lib/analytics'
 import { sessionId, logCheckoutOpen, openWhatsApp, saveCheckoutDraft } from '@/lib/funnel'
 import Img from '@/components/Img'
+import { getAttribution } from '@/lib/attribution'
 
 const ALL_SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL']
 const WHATSAPP = '919989674894'
@@ -169,6 +170,7 @@ export default function ProductDetail({ product, relatedProducts }: { product: P
       status: 'pending',
       notes: null,
       session_id: sessionId(),
+      ...getAttribution(),
     }]).then(() => {}, () => {})
 
     track('purchase', {

@@ -7,6 +7,7 @@ import { checkCoupon } from '@/lib/coupons'
 import { track, gaItem, newOrderRef } from '@/lib/analytics'
 import { sessionId, logCheckoutOpen, openWhatsApp, saveCheckoutDraft } from '@/lib/funnel'
 import Img from '@/components/Img'
+import { getAttribution } from '@/lib/attribution'
 
 const WHATSAPP = '919989674894'
 const INDIAN_STATES = ['Andhra Pradesh','Arunachal Pradesh','Assam','Bihar','Chhattisgarh','Delhi','Goa','Gujarat','Haryana','Himachal Pradesh','Jharkhand','Karnataka','Kerala','Madhya Pradesh','Maharashtra','Manipur','Meghalaya','Mizoram','Nagaland','Odisha','Punjab','Rajasthan','Sikkim','Tamil Nadu','Telangana','Tripura','Uttar Pradesh','Uttarakhand','West Bengal','Other']
@@ -77,6 +78,7 @@ export default function CartDrawer() {
       status: 'pending',
       notes: null,
       session_id: sessionId(),
+      ...getAttribution(),
     }]).then(() => {}, () => {})
 
     track('purchase', {
