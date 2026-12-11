@@ -26,7 +26,18 @@ export function logCheckoutOpen(source: 'bag' | 'product', items: { name: string
 }
 
 // Opens WhatsApp straight from the tap, so iPhone Safari and Instagram's browser don't block it
+// Instagram and Facebook open links inside their own browser, where a new tab
+// often stays blank and WhatsApp never opens. There, go to WhatsApp in the same tab.
+function inAppBrowser() {
+  const ua = navigator.userAgent || ''
+  return /Instagram|FBAN|FBAV|FB_IAB|Messenger|Line\/|Snapchat|Twitter/i.test(ua)
+}
+
 export function openWhatsApp(url: string) {
+  if (inAppBrowser()) {
+    window.location.href = url
+    return
+  }
   const win = window.open(url, '_blank')
   if (!win) window.location.href = url
 }
