@@ -33,9 +33,12 @@ function inAppBrowser() {
   return /Instagram|FBAN|FBAV|FB_IAB|Messenger|Line\/|Snapchat|Twitter/i.test(ua)
 }
 
-export function openWhatsApp(url: string) {
+export function openWhatsApp(url: string, saving?: PromiseLike<unknown>) {
   if (inAppBrowser()) {
-    window.location.href = url
+    // Leaving the page can cut off the order save, so wait for it (at most 3 seconds)
+    const go = () => { window.location.href = url }
+    if (!saving) return go()
+    Promise.race([Promise.resolve(saving), new Promise(r => setTimeout(r, 3000))]).then(go, go)
     return
   }
   const win = window.open(url, '_blank')

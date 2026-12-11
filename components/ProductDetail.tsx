@@ -153,7 +153,7 @@ export default function ProductDetail({ product, relatedProducts }: { product: P
     const msg = `Hi Formelle, I'd like to place an order.\n\n*ORDER DETAILS*\n- ${product.name} (${selectedSize}) = Rs.${price}${coupon ? `\nDiscount (${coupon.code}) = -Rs.${discount.toLocaleString('en-IN')}` : ''}\n\n*Total: Rs.${finalPrice}*\n\n*DELIVERY ADDRESS*\n${firstName} ${lastName}\n${phone}${email ? '\n' + email : ''}\n${address1}${address2 ? ', ' + address2 : ''}\n${city}, ${state} - ${pincode}\n\n*To complete payment*\nPay Rs.${finalPrice} by UPI to *sushonly@okhdfcbank*\nor GPay / PhonePe to *96434 54955*.\n\nWe'll confirm your order once payment is received. Card and netbanking payments are coming soon. Thank you.`
 
     // Save the order in the background, then open WhatsApp straight from the tap
-    supabase.from('orders').insert([{
+    const saving = supabase.from('orders').insert([{
       customer_name: `${firstName} ${lastName}`.trim(),
       phone,
       email: email || null,
@@ -181,7 +181,7 @@ export default function ProductDetail({ product, relatedProducts }: { product: P
       items: [gaItem({ id: product.id, name: product.name, price: product.price, size: selectedSize, category: product.category })],
     })
 
-    openWhatsApp(`https://wa.me/${WHATSAPP}?text=${encodeURIComponent(msg)}`)
+    openWhatsApp(`https://wa.me/${WHATSAPP}?text=${encodeURIComponent(msg)}`, saving)
     setCheckoutOpen(false)
     showToast('Order saved — WhatsApp opened, please send your order')
   }
