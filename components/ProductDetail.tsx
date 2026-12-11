@@ -293,7 +293,7 @@ export default function ProductDetail({ product, relatedProducts }: { product: P
 
           <div className="policy-strip">
             <p><span>Delivery</span>Free across India. 5–7 days outside Hyderabad.</p>
-            <p><span>Returns</span>Free returns within 3 days, free exchanges within 7 days of delivery. <a href="/shipping-and-exchange" style={{ textDecoration: 'underline' }}>Details</a></p>
+            <p><span>Returns</span>Free returns within 3 days, free exchanges within 7 days of delivery, for unworn pieces with tags attached. <a href="/shipping-and-exchange" style={{ textDecoration: 'underline' }}>Details</a></p>
           </div>
 
           <div className="accordion">

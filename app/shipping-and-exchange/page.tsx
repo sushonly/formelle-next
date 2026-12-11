@@ -62,7 +62,7 @@ export default function ShippingAndExchangePage() {
           <p style={para}>Try it on at home. If it is not right for you, send it back.</p>
           <ul style={list}>
             <li>Request a return within 3 days of delivery.</li>
-            <li>The piece must be unworn and unwashed, with all original tags attached.</li>
+            <li>The piece must be unworn and unwashed, with all original tags attached. See the condition we accept below.</li>
             <li>Returns are free. We cover the shipping.</li>
             <li>Once we receive and check the piece, we refund the full amount to the account you paid from.</li>
           </ul>
@@ -71,9 +71,17 @@ export default function ShippingAndExchangePage() {
           <p style={para}>If the size or fit is not right, you can exchange your piece for a different size.</p>
           <ul style={list}>
             <li>Request an exchange within 7 days of delivery.</li>
-            <li>The piece must be unworn and unwashed, with all original tags attached.</li>
+            <li>The piece must be unworn and unwashed, with all original tags attached. See the condition we accept below.</li>
             <li>Exchanges are free. We cover shipping both ways: your piece coming back to us, and delivery of the new one.</li>
             <li>Exchanges depend on availability of the size you choose. If it is not available, you can return the piece instead.</li>
+          </ul>
+
+          <h2 style={sectionTitle}>Condition of returned pieces</h2>
+          <p style={para}>We check every piece that comes back to us before we refund or exchange it.</p>
+          <ul style={list}>
+            <li>It must be unworn and unwashed, with all original tags attached and unbroken.</li>
+            <li>Pieces with perfume, deodorant, makeup or other stains, or any sign of wear, cannot be accepted.</li>
+            <li>If a piece does not meet these conditions, we send it back to you and no refund or exchange is made.</li>
           </ul>
 
           <h2 style={sectionTitle}>Damaged, defective or wrong items</h2>
