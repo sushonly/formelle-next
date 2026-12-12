@@ -26,7 +26,7 @@ export default function PrivacyPolicyPage() {
       <ul style={list}>
         <li>To process, deliver and support your order, including exchanges and returns.</li>
         <li>To send emails about your order: confirmation, receipt, shipping and delivery.</li>
-        <li>If you reach checkout and don&rsquo;t complete your order, to send you one reminder email about it. We send it once, and never more than one every two weeks.</li>
+        <li>If you reach checkout and don&rsquo;t complete your order, to send you one reminder email about it, a day later. We send it only once.</li>
         <li>To tell you when a piece you asked about is back in stock.</li>
         <li>To understand which pieces and sizes people want, and improve the site.</li>
         <li>To send new-drop updates, only if you ask for them. You can stop them at any time.</li>
