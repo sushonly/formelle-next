@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 
 export default function PrivacyPolicyPage() {
   return (
-    <PolicyPage path="/privacy-policy" crumb="Privacy Policy" title="Privacy" accent="policy"
+    <PolicyPage path="/privacy-policy" updated="12 December 2026" crumb="Privacy Policy" title="Privacy" accent="policy"
       intro="This page explains what personal details Formelle collects when you visit formellewear.com or order from us, why we collect them, and the choices you have.">
 
       <h2 style={sectionTitle}>What we collect</h2>
@@ -26,6 +26,7 @@ export default function PrivacyPolicyPage() {
       <ul style={list}>
         <li>To process, deliver and support your order, including exchanges and returns.</li>
         <li>To send emails about your order: confirmation, receipt, shipping and delivery.</li>
+        <li>If you reach checkout and don&rsquo;t complete your order, to send you one reminder email about it. We send it once, and never more than one every two weeks.</li>
         <li>To tell you when a piece you asked about is back in stock.</li>
         <li>To understand which pieces and sizes people want, and improve the site.</li>
         <li>To send new-drop updates, only if you ask for them. You can stop them at any time.</li>

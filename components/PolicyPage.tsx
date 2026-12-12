@@ -20,8 +20,8 @@ const POLICIES = [
   { href: '/contact', label: 'Contact' },
 ]
 
-export default function PolicyPage({ path, crumb, title, accent, intro, children }: {
-  path: string; crumb: string; title: string; accent: string; intro: string; children: React.ReactNode
+export default function PolicyPage({ path, crumb, title, accent, intro, updated = LAST_UPDATED, children }: {
+  path: string; crumb: string; title: string; accent: string; intro: string; updated?: string; children: React.ReactNode
 }) {
   return (
     <>
@@ -37,7 +37,7 @@ export default function PolicyPage({ path, crumb, title, accent, intro, children
             {title} <em style={{ fontStyle: 'italic', color: 'var(--accent)' }}>{accent}</em>
           </h1>
           <p style={para}>{intro}</p>
-          <p style={{ ...para, fontSize: '12px', letterSpacing: '1px', textTransform: 'uppercase', color: 'rgba(44,44,42,0.55)' }}>Last updated {LAST_UPDATED}</p>
+          <p style={{ ...para, fontSize: '12px', letterSpacing: '1px', textTransform: 'uppercase', color: 'rgba(44,44,42,0.55)' }}>Last updated {updated}</p>
           {children}
           <div role="navigation" aria-label="Policies" style={{ marginTop: '64px', paddingTop: '20px', borderTop: '0.5px solid rgba(17,17,17,0.15)', display: 'flex', flexWrap: 'wrap', gap: '10px 24px' }}>
             {POLICIES.filter(p => p.href !== path).map(p => (
