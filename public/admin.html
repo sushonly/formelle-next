@@ -888,16 +888,14 @@ If you won't be in, reply here and we will ask them to come another day.
   delivered: { label: 'Delivered', build: o =>
 `Delivered, ${firstNameOf(o)}.
 
-Your ${productNames(o)} ${(o.items || []).length > 1 ? 'are' : 'is'} with you. We hope it feels like yours the moment you put it on.
+${productNames(o)} ${(o.items || []).length > 1 ? 'have' : 'has'} reached you. We hope it feels like yours the moment you put it on.
 
-A note on care: dry clean or gentle wash, warm iron on the reverse, never tumble dry.
-
-If anything about the fit isn't right, reply here within ${WA_SETTINGS.exchangeWindow} and we will sort it with you.
+When you wear it, we would love to see it. Share a photo here or tag us @formellewear. And if you have a minute, a line on how it fits and feels would mean a great deal to us.
 
 — Formelle` },
 
   checkin: { label: 'Check-in', build: o =>
-`Hello ${firstNameOf(o)}, it has been a few days with your ${productNames(o)}.
+`Hello ${firstNameOf(o)}, it has been a few days with your ${productNames(o).replace(/^The /, '').replace(/ and The /g, ' and ')}.
 
 How has it worn so far? A meeting, a long day, the commute, whatever it has seen.
 
