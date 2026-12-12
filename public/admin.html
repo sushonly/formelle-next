@@ -250,6 +250,7 @@ input,select,textarea{font-family:var(--fb);}
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
             Add Product
           </button>
+          <button class="btn btn-secondary" id="optimiseBtn" type="button" onclick="optimiseAllPhotos()" title="Shrinks admin-uploaded photos to WebP so they load fast">Optimise photos</button>
         </div>
       </div>
       <div class="stats-grid" id="statsGrid">
@@ -684,13 +685,71 @@ function buildImageGrid() {
 
 function triggerFileInput(idx) { document.getElementById('fileInput'+idx).click(); }
 
+
+// Shrinks a photo before it is uploaded: at most 1600px wide, saved as WebP (~150-300 KB).
+// Keeps the page fast and the original's look. Falls back to the original file if the browser can't convert.
+async function compressImage(file, maxW = 1600, quality = 0.82) {
+  try {
+    const bmp = await createImageBitmap(file);
+    const scale = Math.min(1, maxW / bmp.width);
+    const w = Math.round(bmp.width * scale), h = Math.round(bmp.height * scale);
+    const canvas = document.createElement('canvas'); canvas.width = w; canvas.height = h;
+    canvas.getContext('2d').drawImage(bmp, 0, 0, w, h);
+    const blob = await new Promise(r => canvas.toBlob(r, 'image/webp', quality));
+    if (!blob || blob.type !== 'image/webp') return { blob: file, ext: (file.name || 'jpg').split('.').pop() };
+    return { blob, ext: 'webp' };
+  } catch { return { blob: file, ext: (file.name || 'jpg').split('.').pop() }; }
+}
+
+const isSupabaseUpload = u => typeof u === 'string' && u.includes('/storage/v1/object/public/product-images/');
+
+// One-off: shrinks every admin-uploaded product and testimonial photo that isn't WebP yet.
+// Originals stay in storage; only the links on the product change.
+async function optimiseAllPhotos() {
+  const btn = document.getElementById('optimiseBtn'); if (btn) { btn.disabled = true; }
+  const say = t => { if (btn) btn.textContent = t; };
+  let done = 0, failed = 0;
+  const shrink = async (url, tag) => {
+    const res = await fetch(url); if (!res.ok) throw new Error('fetch ' + res.status);
+    const { blob, ext } = await compressImage(await res.blob());
+    if (ext !== 'webp') throw new Error('convert');
+    const path = `uploads/${Date.now()}-${tag}.webp`;
+    const { error } = await db.storage.from('product-images').upload(path, blob, { contentType: 'image/webp' });
+    if (error) throw error;
+    return db.storage.from('product-images').getPublicUrl(path).data.publicUrl;
+  };
+  const { data: prods } = await db.from('products').select('id,name,images');
+  for (const p of prods || []) {
+    const imgs = p.images || []; let changed = false; const out = [];
+    for (let i = 0; i < imgs.length; i++) {
+      const u = imgs[i];
+      if (isSupabaseUpload(u) && !/\.webp(\?|$)/i.test(u)) {
+        say(`Optimising ${p.name}…`);
+        try { out.push(await shrink(u, `p${p.id}-${i}`)); changed = true; done++; } catch { out.push(u); failed++; }
+      } else out.push(u);
+    }
+    if (changed) { const { error } = await db.from('products').update({ images: out }).eq('id', p.id); if (error) failed++; }
+  }
+  const { data: testis } = await db.from('testimonials').select('id,img');
+  for (const t of testis || []) {
+    const u = t.img;
+    if (isSupabaseUpload(u) && !/\.webp(\?|$)/i.test(u)) {
+      say('Optimising testimonials…');
+      try { const nu = await shrink(u, `t${t.id}`); await db.from('testimonials').update({ img: nu }).eq('id', t.id); done++; } catch { failed++; }
+    }
+  }
+  say(failed ? `Done: ${done} photos optimised, ${failed} skipped` : `Done: ${done} photos optimised`);
+  showToast(failed ? `${done} photos optimised, ${failed} could not be` : `${done} photos optimised`, failed ? 'error' : 'success');
+  if (typeof loadProducts === 'function') loadProducts();
+}
+
 async function handleFileUpload(idx,input) {
   const file=input.files[0]; if(!file) return;
-  if(file.size>5*1024*1024){showToast('Image must be under 5MB','error');return;}
+  if(file.size>25*1024*1024){showToast('Image must be under 25MB','error');return;}
   const progress=document.getElementById('uploadProgress'); const bar=document.getElementById('uploadProgressBar');
   progress.style.display='block'; bar.style.width='30%';
-  const ext=file.name.split('.').pop(); const fileName=`${Date.now()}-${idx}.${ext}`; const path=`uploads/${fileName}`;
-  const {error:upErr}=await db.storage.from('product-images').upload(path,file);
+  const {blob,ext}=await compressImage(file); const fileName=`${Date.now()}-${idx}.${ext}`; const path=`uploads/${fileName}`;
+  const {error:upErr}=await db.storage.from('product-images').upload(path,blob,{contentType:blob.type||undefined});
   bar.style.width='70%';
   if(upErr){progress.style.display='none';showToast('Upload failed: '+upErr.message,'error');return;}
   const {data:urlData}=db.storage.from('product-images').getPublicUrl(path);
@@ -1172,11 +1231,11 @@ function triggerTestiFileInput() { document.getElementById('testiFileInput').cli
 
 async function handleTestiFileUpload(input) {
   const file=input.files[0]; if(!file) return;
-  if(file.size>5*1024*1024){showToast('Image must be under 5MB','error');return;}
+  if(file.size>25*1024*1024){showToast('Image must be under 25MB','error');return;}
   const progress=document.getElementById('testiUploadProgress'); const bar=document.getElementById('testiUploadProgressBar');
   progress.style.display='block'; bar.style.width='30%';
-  const ext=file.name.split('.').pop(); const fileName=`testimonial-${Date.now()}.${ext}`; const path=`uploads/${fileName}`;
-  const {error:upErr}=await db.storage.from('product-images').upload(path,file);
+  const {blob,ext}=await compressImage(file); const fileName=`testimonial-${Date.now()}.${ext}`; const path=`uploads/${fileName}`;
+  const {error:upErr}=await db.storage.from('product-images').upload(path,blob,{contentType:blob.type||undefined});
   bar.style.width='70%';
   if(upErr){progress.style.display='none';showToast('Upload failed: '+upErr.message,'error');return;}
   const {data:urlData}=db.storage.from('product-images').getPublicUrl(path);

@@ -1,9 +1,11 @@
 import Image from 'next/image'
 import type { CSSProperties } from 'react'
 
-// Images we can safely run through Next's optimizer (WebP/AVIF, resized per device).
-// Anything else falls back to a plain <img> so an unknown host can never break a page.
-const OPTIMIZABLE = /^(\/(?!\/)|https:\/\/psdaycsuawyoqtppbgec\.supabase\.co\/storage\/v1\/object\/public\/)/
+// Only the site's own files go through Vercel's image optimizer.
+// Admin uploads (Supabase storage) are shown directly: the admin panel already
+// shrinks them to WebP on upload, and this way Vercel's monthly image allowance
+// running out can never leave a product photo blank.
+const OPTIMIZABLE = /^\/(?!\/)/
 
 type Props = {
   src: string
