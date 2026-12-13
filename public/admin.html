@@ -161,15 +161,15 @@ input,select,textarea{font-family:var(--fb);}
 .order-item-row{display:flex;justify-content:space-between;font-size:12px;padding:4px 0;}
 .order-total-row{display:flex;justify-content:space-between;font-family:var(--fd);font-size:18px;padding-top:8px;border-top:var(--border);}
 .status-select{padding:5px 10px;border:var(--border);font-size:10px;letter-spacing:1px;text-transform:uppercase;background:var(--parchment);cursor:pointer;border-radius:2px;}
-/* Order status colours: red = paid, still to ship; amber = shipped, in transit; green = delivered */
+/* Order status colours: red = needs action (paid, to ship); amber = ongoing (in transit, return in progress); green = completed */
 .order-card.st-pending{border-left:3px solid #B3B3B3;}
 .order-card.st-confirmed{border-left:3px solid #E24B4A;}
-.order-card.st-shipped{border-left:3px solid #EF9F27;}
+.order-card.st-shipped,.order-card.st-return_requested{border-left:3px solid #EF9F27;}
 .order-card.st-delivered{border-left:3px solid #639922;}
 .order-card.st-cancelled,.order-card.st-refunded,.order-card.st-returned{border-left:3px solid #D1D1D1;opacity:.72;}
 .status-select.st-pending{background:#EFEFEF;color:#444;border-color:#D1D1D1;}
 .status-select.st-confirmed{background:#FCEBEB;color:#A32D2D;border-color:#F09595;font-weight:600;}
-.status-select.st-shipped{background:#FAEEDA;color:#854F0B;border-color:#EF9F27;font-weight:600;}
+.status-select.st-shipped,.status-select.st-return_requested{background:#FAEEDA;color:#854F0B;border-color:#EF9F27;font-weight:600;}
 .status-select.st-delivered{background:#EAF3DE;color:#3B6D11;border-color:#97C459;font-weight:600;}
 .status-select.st-cancelled,.status-select.st-refunded,.status-select.st-returned{background:#F5F5F5;color:#878787;border-color:#D1D1D1;}
 .status-select option{background:#fff;color:#111;font-weight:400;}
@@ -850,8 +850,8 @@ const WA_SETTINGS = {
   refundTime: '[3 to 5 working days]',  // fill in your real refund time, then remove the brackets
 };
 
-const ORDER_STATUSES = ['pending','confirmed','shipped','delivered','cancelled','refunded','returned'];
-const STATUS_LABELS = { pending: 'Pending', confirmed: 'Confirmed · to ship', shipped: 'Shipped · in transit', delivered: 'Delivered', cancelled: 'Cancelled', refunded: 'Refunded', returned: 'Returned' };
+const ORDER_STATUSES = ['pending','confirmed','shipped','delivered','return_requested','cancelled','refunded','returned'];
+const STATUS_LABELS = { pending: 'Pending', confirmed: 'Confirmed · to ship', shipped: 'Shipped · in transit', delivered: 'Delivered', return_requested: 'Return · in progress', cancelled: 'Cancelled', refunded: 'Refunded', returned: 'Returned' };
 let allOrders = [];
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1008,6 +1008,15 @@ It can take up to 24 hours to show in your account. If it hasn't arrived by [dat
 
 — Formelle` },
 
+  returnpickup: { label: 'Return pickup', build: o =>
+`Hello ${firstNameOf(o)}, we have arranged the return pickup for order ${orderRef(o.id)}.
+
+The courier will collect it in the next 1 to 2 working days. Please keep the piece unworn and unwashed, with its tags attached.
+
+Once it reaches us and is checked, we send your refund within 2 working days. For cash on delivery orders, please share the UPI ID you would like the refund sent to.
+
+— Formelle` },
+
   delay: { label: 'Delay', build: o =>
 `${firstNameOf(o)}, an update on order ${orderRef(o.id)}: it is taking longer than we said.
 
@@ -1031,6 +1040,7 @@ const WA_BY_STATUS = {
   confirmed: ['orderconfirm', 'delay', 'cancelrequest', 'cancelstock'],
   shipped:   ['shipped', 'outfordelivery', 'missed', 'delay'],
   delivered: ['delivered', 'checkin'],
+  return_requested: ['returnpickup', 'refunded'],
   cancelled: ['refunded', 'cancelrequest'],
   refunded:  ['refunded'],
   returned:  ['refunded'],
