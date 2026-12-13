@@ -161,6 +161,18 @@ input,select,textarea{font-family:var(--fb);}
 .order-item-row{display:flex;justify-content:space-between;font-size:12px;padding:4px 0;}
 .order-total-row{display:flex;justify-content:space-between;font-family:var(--fd);font-size:18px;padding-top:8px;border-top:var(--border);}
 .status-select{padding:5px 10px;border:var(--border);font-size:10px;letter-spacing:1px;text-transform:uppercase;background:var(--parchment);cursor:pointer;border-radius:2px;}
+/* Order status colours: red = paid, still to ship; amber = shipped, in transit; green = delivered */
+.order-card.st-pending{border-left:3px solid #B3B3B3;}
+.order-card.st-confirmed{border-left:3px solid #E24B4A;}
+.order-card.st-shipped{border-left:3px solid #EF9F27;}
+.order-card.st-delivered{border-left:3px solid #639922;}
+.order-card.st-cancelled,.order-card.st-refunded,.order-card.st-returned{border-left:3px solid #D1D1D1;opacity:.72;}
+.status-select.st-pending{background:#EFEFEF;color:#444;border-color:#D1D1D1;}
+.status-select.st-confirmed{background:#FCEBEB;color:#A32D2D;border-color:#F09595;font-weight:600;}
+.status-select.st-shipped{background:#FAEEDA;color:#854F0B;border-color:#EF9F27;font-weight:600;}
+.status-select.st-delivered{background:#EAF3DE;color:#3B6D11;border-color:#97C459;font-weight:600;}
+.status-select.st-cancelled,.status-select.st-refunded,.status-select.st-returned{background:#F5F5F5;color:#878787;border-color:#D1D1D1;}
+.status-select option{background:#fff;color:#111;font-weight:400;}
 .toast{position:fixed;bottom:24px;right:24px;z-index:999;padding:12px 20px;font-size:11px;letter-spacing:1.5px;text-transform:uppercase;font-weight:500;border-radius:2px;transform:translateY(80px);transition:transform 0.3s ease;max-width:300px;}
 .toast.show{transform:translateY(0);}
 .toast.success{background:var(--green);color:#fff;}
@@ -839,6 +851,7 @@ const WA_SETTINGS = {
 };
 
 const ORDER_STATUSES = ['pending','confirmed','shipped','delivered','cancelled','refunded','returned'];
+const STATUS_LABELS = { pending: 'Pending', confirmed: 'Confirmed · to ship', shipped: 'Shipped · in transit', delivered: 'Delivered', cancelled: 'Cancelled', refunded: 'Refunded', returned: 'Returned' };
 let allOrders = [];
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1053,9 +1066,9 @@ function renderOrderCard(o) {
   const others = Object.keys(WA_MESSAGES).filter(k => !shown.includes(k));
   const hasPhone = !!waNumber(o.phone);
   const showTracking = ['confirmed', 'shipped'].includes(status);
-  return `<div class="order-card" id="order-${o.id}">
+  return `<div class="order-card st-${status}" id="order-${o.id}">
     <div class="order-header"><div><div class="order-id">${orderRef(o.id)}${isCOD(o) ? ' · COD' : ''}</div><div class="order-date">${date}</div></div>
-    <select class="status-select" onchange="updateOrderStatus(${o.id},this.value,this)">${ORDER_STATUSES.map(s => `<option value="${s}" ${status === s ? 'selected' : ''}>${s.charAt(0).toUpperCase() + s.slice(1)}</option>`).join('')}</select></div>
+    <select class="status-select st-${status}" onchange="updateOrderStatus(${o.id},this.value,this)">${ORDER_STATUSES.map(s => `<option value="${s}" ${status === s ? 'selected' : ''}>${STATUS_LABELS[s] || s}</option>`).join('')}</select></div>
     <div class="order-customer"><strong>${esc(o.customer_name || '—')}</strong> · ${esc(o.phone || '—')}${o.email ? ' · ' + esc(o.email) : ''}</div>
     <div class="order-address">${esc([o.address, o.city, o.state, o.pincode].filter(Boolean).join(', '))}</div>
     <div class="order-items-list">${items.map(i => `<div class="order-item-row"><span>${i.qty || 1}× ${esc(i.name || '—')} ${i.size ? '(' + esc(i.size) + ')' : ''}</span><span>${inr((i.price || 0) * (i.qty || 1))}</span></div>`).join('')}</div>
