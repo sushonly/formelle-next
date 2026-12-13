@@ -160,6 +160,13 @@ input,select,textarea{font-family:var(--fb);}
 .order-items-list{border-top:var(--border);padding-top:12px;margin-bottom:12px;}
 .order-item-row{display:flex;justify-content:space-between;font-size:12px;padding:4px 0;}
 .order-total-row{display:flex;justify-content:space-between;font-family:var(--fd);font-size:18px;padding-top:8px;border-top:var(--border);}
+.pay-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;}
+.pay-pill{font-size:10px;letter-spacing:1px;text-transform:uppercase;padding:5px 10px;border:1px solid;font-weight:600;border-radius:2px;}
+.pay-red{background:#FCEBEB;color:#A32D2D;border-color:#F09595;}
+.pay-amber{background:#FAEEDA;color:#854F0B;border-color:#EF9F27;}
+.pay-green{background:#EAF3DE;color:#3B6D11;border-color:#97C459;}
+.pay-grey{background:#EFEFEF;color:#5E5E5E;border-color:#D1D1D1;font-weight:500;}
+.pay-mode{padding:4px 8px;border:var(--border);font-size:10px;letter-spacing:1px;text-transform:uppercase;background:var(--white);cursor:pointer;border-radius:2px;}
 .status-select{padding:5px 10px;border:var(--border);font-size:10px;letter-spacing:1px;text-transform:uppercase;background:var(--parchment);cursor:pointer;border-radius:2px;}
 /* Order status colours: red = needs action (paid, to ship); amber = ongoing (in transit, return in progress); green = completed */
 .order-card.st-pending{border-left:3px solid #B3B3B3;}
@@ -859,6 +866,43 @@ const inr = n => '₹' + Number(n || 0).toLocaleString('en-IN');
 const orderRef = id => 'FM-' + String(id).padStart(4, '0');
 const firstNameOf = o => String(o.customer_name || '').trim().split(/\s+/)[0] || 'there';
 const isCOD = o => /^(cod|cash)/i.test(String(o.payment_mode || '').trim());
+// Payment mode as one of: upi, cod, cash (paid in person), or '' (not set yet)
+const payKind = o => { const m = String(o.payment_mode || '').trim().toLowerCase(); if (!m) return ''; if (m.startsWith('cod')) return 'cod'; if (m.startsWith('cash')) return 'cash'; return 'upi'; };
+// Colour rule: red = needs action, amber = ongoing, green = done, grey = not started
+function payBadge(o) {
+  const k = payKind(o), st = o.status || 'pending', paid = Number(o.amount_paid) > 0;
+  if (['cancelled','refunded','returned'].includes(st)) return '';
+  if (k === 'cod') {
+    if (o.cod_remitted_at) return `<span class="pay-pill pay-green">COD · money received</span>`;
+    if (['delivered','return_requested'].includes(st)) return `<span class="pay-pill pay-red">COD · collect ${inr(o.total)} from courier</span>`;
+    return `<span class="pay-pill pay-amber">COD · ${inr(o.total)} to collect on delivery</span>`;
+  }
+  if (k === 'cash') return `<span class="pay-pill pay-green">Cash · paid in person</span>`;
+  if (k === 'upi') return paid ? `<span class="pay-pill pay-green">UPI · paid</span>` : `<span class="pay-pill pay-red">UPI · awaiting payment</span>`;
+  return paid ? `<span class="pay-pill pay-green">Paid</span>` : `<span class="pay-pill pay-grey">Payment mode not set</span>`;
+}
+
+async function updatePaymentMode(id, mode, sel) {
+  const o = allOrders.find(x => x.id === id); if (!o) return;
+  const patch = { payment_mode: mode || null };
+  // Switching to COD before delivery: nothing has been paid yet
+  if (mode === 'COD' && !['delivered','returned','refunded'].includes(o.status)) patch.amount_paid = 0;
+  if (mode === 'COD' && o.status === 'confirmed' && !confirm(`Switch ${orderRef(id)} to cash on delivery? Amount paid will be set to ₹0 until it is delivered.`)) { sel.value = o.payment_mode || ''; return; }
+  const { data, error } = await db.from('orders').update(patch).eq('id', id).select().single();
+  if (error || !data) { showToast('Could not change payment mode', 'error'); sel.value = o.payment_mode || ''; return; }
+  Object.assign(o, data);
+  document.getElementById('order-' + id).outerHTML = renderOrderCard(o);
+  showToast('Payment mode updated', 'success');
+}
+
+async function markCodReceived(id, undo) {
+  const o = allOrders.find(x => x.id === id); if (!o) return;
+  const { data, error } = await db.from('orders').update({ cod_remitted_at: undo ? null : new Date().toISOString() }).eq('id', id).select().single();
+  if (error || !data) { showToast('Could not update', 'error'); return; }
+  Object.assign(o, data);
+  document.getElementById('order-' + id).outerHTML = renderOrderCard(o);
+  showToast(undo ? 'Marked as not received' : 'COD money marked received', 'success');
+}
 const itemLines = o => (Array.isArray(o.items) ? o.items : [])
   .map(i => `${i.name || 'Piece'}${i.size ? ' (' + i.size + ')' : ''}${(i.qty || 1) > 1 ? ' × ' + i.qty : ''}`).join('\n') || '[Item]';
 const productNames = o => {
@@ -1083,6 +1127,14 @@ function renderOrderCard(o) {
     <div class="order-address">${esc([o.address, o.city, o.state, o.pincode].filter(Boolean).join(', '))}</div>
     <div class="order-items-list">${items.map(i => `<div class="order-item-row"><span>${i.qty || 1}× ${esc(i.name || '—')} ${i.size ? '(' + esc(i.size) + ')' : ''}</span><span>${inr((i.price || 0) * (i.qty || 1))}</span></div>`).join('')}</div>
     <div class="order-total-row"><span>Total</span><span>${inr(o.total)}</span></div>
+    <div class="pay-row">
+      <select class="pay-mode" title="Payment mode" onchange="updatePaymentMode(${o.id},this.value,this)">
+        ${[['','Mode not set'],['Google Pay','UPI'],['COD','COD'],['Cash','Cash (in person)']].map(([v,l]) => `<option value="${v}" ${(v === '' ? payKind(o) === '' : (v === 'COD' ? payKind(o) === 'cod' : v === 'Cash' ? payKind(o) === 'cash' : payKind(o) === 'upi')) ? 'selected' : ''}>${l}</option>`).join('')}
+      </select>
+      ${payBadge(o)}
+      ${payKind(o) === 'cod' && ['delivered','return_requested'].includes(o.status) && !o.cod_remitted_at ? `<button class="btn btn-secondary btn-sm" onclick="markCodReceived(${o.id})">Mark COD money received</button>` : ''}
+      ${payKind(o) === 'cod' && o.cod_remitted_at ? `<button class="btn btn-secondary btn-sm" onclick="markCodReceived(${o.id},true)">Undo</button>` : ''}
+    </div>
     ${showTracking ? `<div class="order-tracking">
       <input id="courier-${o.id}" placeholder="Courier" value="${esc(o.courier || '')}">
       <input id="awb-${o.id}" placeholder="Tracking number" value="${esc(o.tracking_number || '')}">
