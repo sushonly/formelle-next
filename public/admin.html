@@ -167,6 +167,16 @@ input,select,textarea{font-family:var(--fb);}
 .pay-green{background:#EAF3DE;color:#3B6D11;border-color:#97C459;}
 .pay-grey{background:#EFEFEF;color:#5E5E5E;border-color:#D1D1D1;font-weight:500;}
 .pay-mode{padding:4px 8px;border:var(--border);font-size:10px;letter-spacing:1px;text-transform:uppercase;background:var(--white);cursor:pointer;border-radius:2px;}
+.pay-dlg{position:fixed;inset:0;background:rgba(17,17,17,0.55);z-index:300;display:none;align-items:center;justify-content:center;}
+.pay-dlg.open{display:flex;}
+.pay-dlg-box{background:var(--white);padding:28px;width:380px;max-width:92vw;}
+.pay-dlg-title{font-family:var(--fd);font-size:22px;margin-bottom:6px;}
+.pay-dlg-sub{font-size:12px;color:rgba(44,44,42,0.65);margin-bottom:20px;line-height:1.6;}
+.pay-dlg-opts{display:grid;gap:10px;}
+.pay-dlg-opts button{text-align:left;padding:14px 16px;border:var(--border);background:var(--white);cursor:pointer;font-size:13px;}
+.pay-dlg-opts button:hover{border-color:var(--noir);}
+.pay-dlg-opts small{display:block;font-size:11px;color:rgba(44,44,42,0.6);margin-top:3px;}
+.pay-change{background:none;border:none;font-size:10px;letter-spacing:1px;text-transform:uppercase;text-decoration:underline;cursor:pointer;color:rgba(44,44,42,0.6);}
 .status-select{padding:5px 10px;border:var(--border);font-size:10px;letter-spacing:1px;text-transform:uppercase;background:var(--parchment);cursor:pointer;border-radius:2px;}
 /* Order status colours: red = needs action (paid, to ship); amber = ongoing (in transit, return in progress); green = completed */
 .order-card.st-pending{border-left:3px solid #B3B3B3;}
@@ -866,42 +876,58 @@ const inr = n => '₹' + Number(n || 0).toLocaleString('en-IN');
 const orderRef = id => 'FM-' + String(id).padStart(4, '0');
 const firstNameOf = o => String(o.customer_name || '').trim().split(/\s+/)[0] || 'there';
 const isCOD = o => /^(cod|cash)/i.test(String(o.payment_mode || '').trim());
-// Payment mode as one of: upi, cod, cash (paid in person), or '' (not set yet)
-const payKind = o => { const m = String(o.payment_mode || '').trim().toLowerCase(); if (!m) return ''; if (m.startsWith('cod')) return 'cod'; if (m.startsWith('cash')) return 'cash'; return 'upi'; };
-// Colour rule: red = needs action, amber = ongoing, green = done, grey = not started
+// Payment mode: 'cod', 'cash' (paid in person at an exhibition) or 'prepaid' (everything else, the default)
+const payKind = o => { const m = String(o.payment_mode || '').trim().toLowerCase(); if (m.startsWith('cod')) return 'cod'; if (m.startsWith('cash')) return 'cash'; return 'prepaid'; };
+// Only shown once an order is confirmed. COD: red until the money reaches you, then green.
 function payBadge(o) {
-  const k = payKind(o), st = o.status || 'pending', paid = Number(o.amount_paid) > 0;
-  if (['cancelled','refunded','returned'].includes(st)) return '';
-  if (k === 'cod') {
-    if (o.cod_remitted_at) return `<span class="pay-pill pay-green">COD · money received</span>`;
-    if (['delivered','return_requested'].includes(st)) return `<span class="pay-pill pay-red">COD · collect ${inr(o.total)} from courier</span>`;
-    return `<span class="pay-pill pay-amber">COD · ${inr(o.total)} to collect on delivery</span>`;
-  }
+  const st = o.status || 'pending', k = payKind(o);
+  if (['pending','cancelled','refunded','returned'].includes(st)) return '';
+  if (k === 'cod') return o.cod_remitted_at
+    ? `<span class="pay-pill pay-green">COD · payment received</span>`
+    : `<span class="pay-pill pay-red">COD · payment pending ${inr(o.total)}</span>`;
   if (k === 'cash') return `<span class="pay-pill pay-green">Cash · paid in person</span>`;
-  if (k === 'upi') return paid ? `<span class="pay-pill pay-green">UPI · paid</span>` : `<span class="pay-pill pay-red">UPI · awaiting payment</span>`;
-  return paid ? `<span class="pay-pill pay-green">Paid</span>` : `<span class="pay-pill pay-grey">Payment mode not set</span>`;
+  return `<span class="pay-pill pay-green">Prepaid · payment received</span>`;
 }
 
-async function updatePaymentMode(id, mode, sel) {
-  const o = allOrders.find(x => x.id === id); if (!o) return;
-  const patch = { payment_mode: mode || null };
-  // Switching to COD before delivery: nothing has been paid yet
-  if (mode === 'COD' && !['delivered','returned','refunded'].includes(o.status)) patch.amount_paid = 0;
-  if (mode === 'COD' && o.status === 'confirmed' && !confirm(`Switch ${orderRef(id)} to cash on delivery? Amount paid will be set to ₹0 until it is delivered.`)) { sel.value = o.payment_mode || ''; return; }
+// Confirming a pending order asks how she is paying; the answer and the status are saved together,
+// so the email she gets matches (receipt for prepaid, COD confirmation for COD).
+let payDlg = null; // { id, sel, mode: 'confirm' | 'change' }
+function openPayDlg(id, sel, mode) {
+  payDlg = { id, sel, mode };
+  document.getElementById('payDlgTitle').textContent = mode === 'confirm' ? `Confirm ${orderRef(id)}` : `Change payment for ${orderRef(id)}`;
+  document.getElementById('payDlgSub').textContent = mode === 'confirm' ? 'How is she paying?' : 'This only changes the payment mode. No email is sent.';
+  document.getElementById('payDlg').classList.add('open');
+}
+function closePayDlg() {
+  if (payDlg && payDlg.sel) { const o = allOrders.find(x => x.id === payDlg.id); if (o) payDlg.sel.value = o.status || 'pending'; }
+  payDlg = null; document.getElementById('payDlg').classList.remove('open');
+}
+async function choosePay(mode) {
+  if (!payDlg) return;
+  const { id, mode: kind } = payDlg; const o = allOrders.find(x => x.id === id);
+  const patch = { payment_mode: mode };
+  if (kind === 'confirm') patch.status = 'confirmed';
+  else if (mode === 'COD' && !['delivered','return_requested'].includes(o.status)) patch.amount_paid = 0;
+  else if (mode === 'Prepaid' && !(Number(o.amount_paid) > 0)) patch.amount_paid = o.total;
+  payDlg.sel = null; document.getElementById('payDlg').classList.remove('open'); payDlg = null;
   const { data, error } = await db.from('orders').update(patch).eq('id', id).select().single();
-  if (error || !data) { showToast('Could not change payment mode', 'error'); sel.value = o.payment_mode || ''; return; }
+  if (error || !data) { showToast('Update failed', 'error'); document.getElementById('order-' + id).outerHTML = renderOrderCard(o); return; }
   Object.assign(o, data);
   document.getElementById('order-' + id).outerHTML = renderOrderCard(o);
-  showToast('Payment mode updated', 'success');
+  showToast(kind === 'confirm' ? (mode === 'COD' ? 'Confirmed as cash on delivery' : 'Confirmed as prepaid') : 'Payment mode changed', 'success');
 }
 
 async function markCodReceived(id, undo) {
   const o = allOrders.find(x => x.id === id); if (!o) return;
-  const { data, error } = await db.from('orders').update({ cod_remitted_at: undo ? null : new Date().toISOString() }).eq('id', id).select().single();
+  const patch = { cod_remitted_at: undo ? null : new Date().toISOString() };
+  // Money in hand counts as paid; undoing before delivery puts it back to 0
+  if (!undo && !(Number(o.amount_paid) > 0)) patch.amount_paid = o.total;
+  if (undo && !['delivered','return_requested'].includes(o.status)) patch.amount_paid = 0;
+  const { data, error } = await db.from('orders').update(patch).eq('id', id).select().single();
   if (error || !data) { showToast('Could not update', 'error'); return; }
   Object.assign(o, data);
   document.getElementById('order-' + id).outerHTML = renderOrderCard(o);
-  showToast(undo ? 'Marked as not received' : 'COD money marked received', 'success');
+  showToast(undo ? 'Marked as payment pending' : 'COD payment marked received', 'success');
 }
 const itemLines = o => (Array.isArray(o.items) ? o.items : [])
   .map(i => `${i.name || 'Piece'}${i.size ? ' (' + i.size + ')' : ''}${(i.qty || 1) > 1 ? ' × ' + i.qty : ''}`).join('\n') || '[Item]';
@@ -1127,14 +1153,12 @@ function renderOrderCard(o) {
     <div class="order-address">${esc([o.address, o.city, o.state, o.pincode].filter(Boolean).join(', '))}</div>
     <div class="order-items-list">${items.map(i => `<div class="order-item-row"><span>${i.qty || 1}× ${esc(i.name || '—')} ${i.size ? '(' + esc(i.size) + ')' : ''}</span><span>${inr((i.price || 0) * (i.qty || 1))}</span></div>`).join('')}</div>
     <div class="order-total-row"><span>Total</span><span>${inr(o.total)}</span></div>
-    <div class="pay-row">
-      <select class="pay-mode" title="Payment mode" onchange="updatePaymentMode(${o.id},this.value,this)">
-        ${[['','Mode not set'],['Google Pay','UPI'],['COD','COD'],['Cash','Cash (in person)']].map(([v,l]) => `<option value="${v}" ${(v === '' ? payKind(o) === '' : (v === 'COD' ? payKind(o) === 'cod' : v === 'Cash' ? payKind(o) === 'cash' : payKind(o) === 'upi')) ? 'selected' : ''}>${l}</option>`).join('')}
-      </select>
+    ${(o.status || 'pending') === 'pending' ? '' : `<div class="pay-row">
       ${payBadge(o)}
-      ${payKind(o) === 'cod' && ['delivered','return_requested'].includes(o.status) && !o.cod_remitted_at ? `<button class="btn btn-secondary btn-sm" onclick="markCodReceived(${o.id})">Mark COD money received</button>` : ''}
-      ${payKind(o) === 'cod' && o.cod_remitted_at ? `<button class="btn btn-secondary btn-sm" onclick="markCodReceived(${o.id},true)">Undo</button>` : ''}
-    </div>
+      ${payKind(o) === 'cod' && !o.cod_remitted_at && !['cancelled','refunded','returned'].includes(o.status) ? `<button class="btn btn-secondary btn-sm" onclick="markCodReceived(${o.id})">Mark payment received</button>` : ''}
+      ${payKind(o) === 'cod' && o.cod_remitted_at ? `<button class="pay-change" onclick="markCodReceived(${o.id},true)">Undo</button>` : ''}
+      ${payKind(o) !== 'cash' && !['cancelled','refunded','returned'].includes(o.status) ? `<button class="pay-change" onclick="openPayDlg(${o.id},null,'change')">Change</button>` : ''}
+    </div>`}
     ${showTracking ? `<div class="order-tracking">
       <input id="courier-${o.id}" placeholder="Courier" value="${esc(o.courier || '')}">
       <input id="awb-${o.id}" placeholder="Tracking number" value="${esc(o.tracking_number || '')}">
@@ -1162,10 +1186,7 @@ async function updateOrderStatus(id, status, sel) {
     if (sel && o) sel.value = o.status || 'pending';
     return;
   }
-  if (status === 'confirmed' && o && o.status === 'pending' && !confirm(`Mark ${orderRef(id)} as paid? This sends her the receipt email.`)) {
-    if (sel) sel.value = o.status;
-    return;
-  }
+  if (status === 'confirmed' && o && o.status === 'pending') { openPayDlg(id, sel, 'confirm'); return; }
   const { data, error } = await db.from('orders').update({ status }).eq('id', id).select().single();
   if (error || !data) { showToast('Update failed', 'error'); if (sel && o) sel.value = o.status || 'pending'; return; }
   Object.assign(o, data);
@@ -1340,5 +1361,16 @@ async function saveTestimonial() {
 
 checkLogin();
 </script>
+<div class="pay-dlg" id="payDlg" onclick="if(event.target===this)closePayDlg()">
+  <div class="pay-dlg-box">
+    <div class="pay-dlg-title" id="payDlgTitle">How is she paying?</div>
+    <div class="pay-dlg-sub" id="payDlgSub"></div>
+    <div class="pay-dlg-opts">
+      <button type="button" onclick="choosePay('Prepaid')"><strong>Payment received</strong><small>Prepaid by UPI. Sends her the receipt email.</small></button>
+      <button type="button" onclick="choosePay('COD')"><strong>Cash on delivery</strong><small>She pays the courier. Sends her the COD confirmation email.</small></button>
+      <button type="button" onclick="closePayDlg()" style="border:none;text-align:center;font-size:11px;letter-spacing:1px;text-transform:uppercase;color:rgba(44,44,42,0.6)">Cancel</button>
+    </div>
+  </div>
+</div>
 </body>
 </html>
