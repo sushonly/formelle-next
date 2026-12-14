@@ -17,8 +17,9 @@ const INDIAN_STATES = ['Andhra Pradesh','Arunachal Pradesh','Assam','Bihar','Chh
 
 const SG_DATA: Record<string, { headers: string[]; rows: string[][] }> = {
   tops: {
-    headers: ['Size', 'Chest (in)', 'Shoulder (in)', 'Length (in)'],
-    rows: [['XS','32-33','13.5','24'],['S','34-35','14','24.5'],['M','36-37','14.5','25'],['L','38-40','15','25.5'],['XL','41-43','15.5','26'],['XXL','44-46','16','26.5'],['XXXL','47-49','16.5','27']],
+    // Finished garment measurements (XXXL follows the same 2-inch steps)
+    headers: ['Size', 'Bust (in)', 'Waist (in)', 'Hip (in)'],
+    rows: [['XS','34','28','37'],['S','36','30','39'],['M','38','32','41'],['L','40','34','43'],['XL','42','36','45'],['XXL','44','38','46'],['XXXL','46','40','48']],
   },
   trousers: {
     headers: ['Size', 'Waist (in)', 'Hip (in)', 'Inseam (in)'],
@@ -367,7 +368,7 @@ export default function ProductDetail({ product, relatedProducts }: { product: P
                   ))}
                 </tbody>
               </table>
-              {sgTab === 'trousers' && <p className="sg-note">Trouser measurements are of the garment, in inches.</p>}
+              {sgTab !== 'dresses' && <p className="sg-note">Measurements are of the finished garment, in inches.</p>}
               <p className="sg-note">If between sizes, size up for a relaxed fit.</p>
             </div>
           </div>
