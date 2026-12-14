@@ -22,7 +22,8 @@ const SG_DATA: Record<string, { headers: string[]; rows: string[][] }> = {
   },
   trousers: {
     headers: ['Size', 'Waist (in)', 'Hip (in)', 'Inseam (in)'],
-    rows: [['XS','24-25','33-34','28'],['S','26-27','35-36','28.5'],['M','28-29','37-38','29'],['L','30-32','39-41','29.5'],['XL','33-35','42-44','30'],['XXL','36-38','45-47','30'],['XXXL','39-41','48-50','30.5']],
+    // Garment measurements of the straight trouser (XXL and XXXL follow the same 2-inch steps)
+    rows: [['XS','28','38','29'],['S','30','40','29'],['M','32','42','29'],['L','34','44','29'],['XL','36','46','29'],['XXL','38','48','29'],['XXXL','40','50','29']],
   },
   dresses: {
     headers: ['Size', 'Bust (in)', 'Waist (in)', 'Hip (in)'],
@@ -366,6 +367,7 @@ export default function ProductDetail({ product, relatedProducts }: { product: P
                   ))}
                 </tbody>
               </table>
+              {sgTab === 'trousers' && <p className="sg-note">Trouser measurements are of the garment, in inches.</p>}
               <p className="sg-note">If between sizes, size up for a relaxed fit.</p>
             </div>
           </div>
