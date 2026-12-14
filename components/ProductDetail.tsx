@@ -17,9 +17,9 @@ const INDIAN_STATES = ['Andhra Pradesh','Arunachal Pradesh','Assam','Bihar','Chh
 
 const SG_DATA: Record<string, { headers: string[]; rows: string[][] }> = {
   tops: {
-    // Finished garment measurements (XXXL follows the same 2-inch steps)
-    headers: ['Size', 'Bust (in)', 'Waist (in)', 'Hip (in)'],
-    rows: [['XS','34','28','37'],['S','36','30','39'],['M','38','32','41'],['L','40','34','43'],['XL','42','36','45'],['XXL','44','38','46'],['XXXL','46','40','48']],
+    // Finished garment bust and waist (XXXL follows the same 2-inch steps)
+    headers: ['Size', 'Bust (in)', 'Waist (in)'],
+    rows: [['XS','34','28'],['S','36','30'],['M','38','32'],['L','40','34'],['XL','42','36'],['XXL','44','38'],['XXXL','46','40']],
   },
   trousers: {
     headers: ['Size', 'Waist (in)', 'Hip (in)', 'Inseam (in)'],
