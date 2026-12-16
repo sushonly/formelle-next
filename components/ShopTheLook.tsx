@@ -1,7 +1,8 @@
 'use client'
 // The Entrance: she walks into the boardroom, and each swipe changes only what she wears.
-// Phone: photo above, pieces and one button below. Laptop: photo left, pieces right.
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
+// Phone: one full-width photo; the swipe wipes one outfit into the next.
+// Laptop: a looping row of looks with the chosen one large in the centre.
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode, type WheelEvent } from 'react'
 import Link from 'next/link'
 import { useCart } from '@/lib/CartContext'
 import { preloadBagDrop } from '@/lib/bagDrop'
@@ -15,6 +16,8 @@ const PHOTO_W = 1102, PHOTO_H = 1984
 const KIND_LABEL = { top: 'Top', trouser: 'Trouser', blazer: 'Blazer', set: 'Set' }
 const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 const isWide = () => window.matchMedia('(min-width: 900px)').matches
+const LOOPS = 11 // on a laptop the row repeats, so there is always a look on both sides
+const mod = (n: number, by: number) => ((n % by) + by) % by
 
 // Finished garment measurements, as in the size guide
 function measures(kind: string, size: string) {
@@ -65,36 +68,53 @@ export default function ShopTheLook({ looks }: { looks: EntranceLook[] }) {
   const root = useRef<HTMLElement>(null)
   const swipe = useRef<HTMLDivElement>(null)
   const photos = useRef<(HTMLDivElement | null)[]>([])
-  const words = useRef<(HTMLDivElement | null)[]>([])
   const strip = useRef<HTMLDivElement>(null)
   const gallery = useRef<HTMLDivElement>(null)
   const peek = useRef({ by: 0, frame: 0 })
   const drag = useRef({ on: false, x: 0, from: 0 })
   const tap = useRef({ x: 0, y: 0 })
+  const wheel = useRef({ timer: 0, from: 0, sum: 0 })
+  const heading = useRef<number | null>(null) // where a running glide will stop, so quick clicks add up
 
-  const last = looks.length - 1
+  const count = looks.length
+  const last = count - 1
   const look = looks[Math.min(cur, last)]
   const hasLayer = !!look?.extra && layered.includes(look.key)
 
-  // The room never moves: a swipe only wipes one outfit into the next
-  const draw = useCallback(() => {
+  // One step of the scroller is one look
+  const position = useCallback(() => {
     const s = swipe.current
-    if (!s || !s.clientWidth) return
-    const at = s.scrollLeft / s.clientWidth
+    const step = (s?.firstElementChild as HTMLElement | null)?.offsetWidth || 0
+    return { step, at: s && step ? s.scrollLeft / step : 0 }
+  }, [])
+
+  const draw = useCallback(() => {
+    const { step, at } = position()
+    if (!step) return
+    const wide = isWide()
     const x = at + peek.current.by
+    if (heading.current !== null && Math.abs(at - heading.current) < 0.05) heading.current = null
     photos.current.forEach((e, i) => {
       if (!e) return
-      e.style.clipPath = i ? `inset(0 0 0 ${Math.max(0, Math.min(1, i - x)) * 100}%)` : ''
-      e.style.visibility = i - x >= 1 ? 'hidden' : ''
+      if (wide) {
+        // the row: full size in the centre, a little smaller and quieter to the sides
+        const d = mod(i - x + count / 2, count) - count / 2
+        const far = Math.abs(d), near = Math.min(far, 1)
+        const shift = Math.sign(d) * (near * 0.96 + Math.max(0, far - 1) * 0.88) * 100
+        e.style.clipPath = 'none'
+        e.style.transform = `translateX(${shift}%) scale(${1 - near * 0.16})`
+        e.style.visibility = far > 2.6 ? 'hidden' : 'visible'
+        e.style.setProperty('--dim', String(1 - near * 0.34))
+        e.style.setProperty('--words', String(Math.max(0, 1 - near * 1.6)))
+      } else {
+        // the room never moves: the swipe only wipes one outfit into the next
+        e.style.transform = ''
+        e.style.clipPath = i ? `inset(0 0 0 ${Math.max(0, Math.min(1, i - x)) * 100}%)` : 'none'
+        e.style.visibility = i - x >= 1 ? 'hidden' : 'visible'
+      }
     })
-    words.current.forEach((e, i) => {
-      if (!e) return
-      const d = Math.abs(i - x)
-      e.style.opacity = String(Math.max(0, 1 - d * 2.4))
-      e.style.visibility = d > 0.42 ? 'hidden' : ''
-    })
-    setCur(Math.max(0, Math.min(last, Math.round(at))))
-  }, [last])
+    setCur(wide ? mod(Math.round(at), count) : Math.max(0, Math.min(last, Math.round(at))))
+  }, [position, count, last])
 
   const stopPeek = useCallback(() => {
     if (!peek.current.frame) return
@@ -103,32 +123,45 @@ export default function ShopTheLook({ looks }: { looks: EntranceLook[] }) {
     draw()
   }, [draw])
 
-  const go = (i: number) => {
+  const move = (by: number) => {
     stopPeek()
-    const s = swipe.current
-    s?.scrollTo({ left: Math.max(0, Math.min(last, i)) * s.clientWidth, behavior: still() ? 'auto' : 'smooth' })
+    const { step, at } = position()
+    const next = (heading.current ?? Math.round(at)) + by
+    const to = isWide() ? next : Math.max(0, Math.min(last, next))
+    heading.current = to
+    swipe.current?.scrollTo({ left: to * step, behavior: still() ? 'auto' : 'smooth' })
   }
+  // the shortest way round to a look
+  const go = (i: number) => move(isWide() ? mod(i - cur + count / 2, count) - count / 2 : i - cur)
 
   useEffect(() => {
     const s = swipe.current
-    if (!s) return
-    draw()
+    if (!s || !count) return
+    const home = () => (isWide() ? Math.floor(LOOPS / 2) * count : 0)
     // keep the same look in view when the screen turns or resizes
-    let width = s.clientWidth, index = 0
-    const onScroll = () => { if (s.clientWidth === width) index = Math.round(s.scrollLeft / width); draw() }
+    let { step } = position()
+    let wide = isWide(), index = home()
+    s.scrollLeft = index * step
+    draw()
+    const onScroll = () => { const p = position(); if (p.step === step) index = Math.round(p.at); draw() }
     const ro = new ResizeObserver(() => {
-      if (s.clientWidth !== width) { width = s.clientWidth; s.scrollLeft = index * width }
+      const now = position().step
+      if (now !== step || wide !== isWide()) {
+        if (wide !== isWide()) { wide = isWide(); index = home() + mod(index, count) }
+        step = now
+        s.scrollLeft = index * step
+      }
       draw()
     })
     s.addEventListener('scroll', onScroll, { passive: true })
     ro.observe(s)
     return () => { s.removeEventListener('scroll', onScroll); ro.disconnect() }
-  }, [draw])
+  }, [draw, position, count])
 
-  // She walks in when the section comes into view, then the next outfit peeks once to show the swipe
+  // Phone: she walks in when the section comes into view, then the next outfit peeks once to show the swipe
   useEffect(() => {
     const e = root.current
-    if (!e || still()) return
+    if (!e || still() || isWide()) return
     const timers: number[] = []
     const io = new IntersectionObserver(([entry]) => {
       if (entry.intersectionRatio < 0.3) { setStage('wait'); return }
@@ -201,6 +234,7 @@ export default function ShopTheLook({ looks }: { looks: EntranceLook[] }) {
   // ── Touch and mouse on the photo ──
   const onDown = (e: PointerEvent) => {
     stopPeek()
+    heading.current = null
     tap.current = { x: e.clientX, y: e.clientY }
     if (e.pointerType === 'mouse' && swipe.current) {
       drag.current = { on: true, x: e.clientX, from: swipe.current.scrollLeft }
@@ -218,13 +252,43 @@ export default function ShopTheLook({ looks }: { looks: EntranceLook[] }) {
     if (!drag.current.on || !s) return
     drag.current.on = false
     const moved = s.scrollLeft - drag.current.from
-    if (Math.abs(moved) > 2) go(Math.round(drag.current.from / s.clientWidth) + (Math.abs(moved) > 40 ? Math.sign(moved) : 0))
+    const { step } = position()
+    if (Math.abs(moved) > 2) {
+      const from = Math.round(drag.current.from / step)
+      const by = Math.abs(moved) > 40 ? Math.sign(moved) * Math.max(1, Math.round(Math.abs(moved) / step)) : 0
+      s.scrollTo({ left: (from + by) * step, behavior: still() ? 'auto' : 'smooth' })
+    }
     window.setTimeout(() => s.classList.remove('is-dragging'), still() ? 0 : 450)
+  }
+  // Trackpad: even a light sideways swipe always reaches the next look
+  const onWheel = (e: WheelEvent) => {
+    if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return
+    const w = wheel.current
+    if (!w.timer) { w.from = heading.current ?? Math.round(position().at); w.sum = 0 }
+    heading.current = null
+    w.sum += e.deltaX
+    window.clearTimeout(w.timer)
+    w.timer = window.setTimeout(() => {
+      w.timer = 0
+      heading.current = w.from
+      move(Math.round(position().at - w.from) || (Math.abs(w.sum) > 30 ? Math.sign(w.sum) : 0))
+    }, 90)
   }
   // Tapping a garment on her opens its details
   const onPhotoClick = (e: MouseEvent) => {
     if (Math.hypot(e.clientX - tap.current.x, e.clientY - tap.current.y) > 8) return
-    const b = e.currentTarget.getBoundingClientRect()
+    // on a laptop, a look at the side comes to the centre first
+    const inside = (p: HTMLDivElement | null) => {
+      const q = p?.getBoundingClientRect()
+      return !!p && !!q && p.style.visibility !== 'hidden' && e.clientX >= q.left && e.clientX <= q.right && e.clientY >= q.top && e.clientY <= q.bottom
+    }
+    const centre = photos.current[cur]
+    if (!inside(centre) || !centre) {
+      const side = photos.current.findIndex(inside)
+      if (side >= 0) go(side)
+      return
+    }
+    const b = centre.getBoundingClientRect()
     const k = Math.max(b.width / PHOTO_W, b.height / PHOTO_H)
     const end = b.height - PHOTO_H * k
     const top = isWide() ? end : Math.max(-0.118 * b.width, -66, end)
@@ -242,45 +306,41 @@ export default function ShopTheLook({ looks }: { looks: EntranceLook[] }) {
 
   return (
     <section ref={root} className={`stl${stage ? ` stl-${stage}` : ''}`} id="shop-the-look" aria-labelledby="stl-h">
-      <h2 id="stl-h" className="stl-hidden">How do you want to show up? Shop the look</h2>
-
-      <div className="stl-scene">
-        {looks.map((l, i) => (
-          <div key={l.key} className="stl-photo" ref={e => { photos.current[i] = e }} style={i ? { clipPath: 'inset(0 0 0 100%)', visibility: 'hidden' } : undefined}>
-            {/* Already sized and compressed, so these skip the image optimizer */}
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={l.image} alt={`${l.identity}: she wears ${l.pieces.map(p => p.short).join(' and ')}`} width={PHOTO_W} height={PHOTO_H} loading="lazy" draggable={false} />
-            {l.extra && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={l.extra.image} alt="" width={PHOTO_W} height={PHOTO_H} loading="lazy" draggable={false} className={`stl-layer${layered.includes(l.key) ? ' is-on' : ''}`} />
-            )}
-          </div>
-        ))}
-        <div ref={swipe} className="stl-swipe" tabIndex={0} role="group" aria-label="Swipe, or use the arrow keys, to change what she wears"
-          onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onClick={onPhotoClick}
-          onKeyDown={e => { const d = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0; if (d) { e.preventDefault(); go(cur + d) } }}>
-          {looks.map(l => <i key={l.key} />)}
-        </div>
-        <div className="stl-wall" aria-live="polite">
-          {looks.map((l, i) => {
-            const on = l.extra && layered.includes(l.key) ? l.extra : l
-            return (
-              <div key={l.key} ref={e => { words.current[i] = e }} style={i ? { opacity: 0, visibility: 'hidden' } : undefined}>
-                <div key={on.identity} className="stl-words"><p className="stl-identity">{on.identity}</p><p className="stl-line">{on.line}</p></div>
-              </div>
-            )
-          })}
-        </div>
-        <button type="button" className="stl-arrow stl-prev" aria-label="Previous look" disabled={cur === 0} onClick={() => go(cur - 1)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3l-9 9 9 9" /></svg></button>
-        <button type="button" className="stl-arrow stl-next" aria-label="Next look" disabled={cur === last} onClick={() => go(cur + 1)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3l9 9-9 9" /></svg></button>
-      </div>
-
-      <div className="stl-panel">
+      <div className="stl-head">
+        <h2 id="stl-h">How do you want to show up?</h2>
         <div className="stl-tabs" role="group" aria-label="All looks">
           {looks.map((l, i) => <button key={l.key} type="button" aria-current={i === cur} onClick={() => go(i)}><span>{l.identity}</span></button>)}
         </div>
-        <p className="stl-title">The look</p>
+      </div>
 
+      <div className="stl-scene">
+        {looks.map((l, i) => {
+          const on = l.extra && layered.includes(l.key) ? l.extra : l
+          return (
+            <div key={l.key} className="stl-photo" ref={e => { photos.current[i] = e }} style={i ? { visibility: 'hidden' } : undefined}>
+              {/* Already sized and compressed, so these skip the image optimizer */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={l.image} alt={`${l.identity}: she wears ${l.pieces.map(p => p.short).join(' and ')}`} width={PHOTO_W} height={PHOTO_H} loading="lazy" draggable={false} />
+              {l.extra && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={l.extra.image} alt="" width={PHOTO_W} height={PHOTO_H} loading="lazy" draggable={false} className={`stl-layer${on === l.extra ? ' is-on' : ''}`} />
+              )}
+              <div className="stl-wall" aria-hidden="true"><div key={on.identity} className="stl-words"><p className="stl-identity">{on.identity}</p><p className="stl-line">{on.line}</p></div></div>
+            </div>
+          )
+        })}
+        <div ref={swipe} className="stl-swipe" tabIndex={0} role="group" aria-label="Swipe, or use the arrow keys, to change what she wears"
+          onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onClick={onPhotoClick}
+          onWheel={onWheel}
+          onKeyDown={e => { const d = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0; if (d) { e.preventDefault(); move(d) } }}>
+          {Array.from({ length: count * LOOPS }, (_, i) => <i key={i} className={i < count ? undefined : 'is-loop'} />)}
+        </div>
+        <p className="stl-hidden" aria-live="polite">{identity}. {hasLayer && look.extra ? look.extra.line : look.line}</p>
+        <button type="button" className={`stl-arrow stl-prev${cur === 0 ? ' is-end' : ''}`} aria-label="Previous look" onClick={() => move(-1)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3l-9 9 9 9" /></svg></button>
+        <button type="button" className={`stl-arrow stl-next${cur === last ? ' is-end' : ''}`} aria-label="Next look" onClick={() => move(1)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3l9 9-9 9" /></svg></button>
+      </div>
+
+      <div className="stl-panel">
         <div ref={strip} className={`stl-pieces${look.extra ? ' has-extra' : ''}`}>
           {all.map(p => {
             const isExtra = p === look.extra?.piece
