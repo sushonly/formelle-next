@@ -1,4 +1,4 @@
-// The Entrance (homepage): one woman, one boardroom, a different outfit on every swipe.
+// The Entrance (homepage and wardrobe): one woman, one boardroom, a different outfit on every swipe.
 // This file only says which pieces make each look. Names, prices, sizes and details
 // always come from the products table, so admin changes show up here by themselves.
 //
@@ -60,8 +60,8 @@ interface LookRecipe {
 }
 
 const LOOKS: LookRecipe[] = [
-  { key: 'auth', identity: 'Authoritative', ids: [34], waist: 0 },
   { key: 'magn', identity: 'Magnetic', ids: [30, 37], waist: 940 },
+  { key: 'auth', identity: 'Authoritative', ids: [34], waist: 0 },
   { key: 'conf', identity: 'Confident', ids: [45, 35], waist: 765 },
   { key: 'bold', identity: 'Bold', ids: [36, 37], waist: 950, worn: { 37: 'worn-37b' } },
   { key: 'eff', identity: 'Effortless', ids: [29, 23], waist: 968 },

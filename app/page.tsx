@@ -5,7 +5,7 @@ import ProductRail from '@/components/ProductRail'
 import TestimonialsRail from '@/components/TestimonialsRail'
 import FaqSection from '@/components/FaqSection'
 import Link from 'next/link'
-import ShopTheLook from '@/components/ShopTheLook'
+import DiscoverIdentity from '@/components/DiscoverIdentity'
 import { buildEntrance } from '@/lib/entrance'
 import type { Metadata } from 'next'
 import Img from '@/components/Img'
@@ -70,9 +70,9 @@ export default async function HomePage() {
       </section>
       
       {/* =====================================================
-          THE ENTRANCE — SHOP THE LOOK, BY HOW SHE WANTS TO SHOW UP
+          DISCOVER YOUR IDENTITY — LEADS TO THE WARDROBE
       ===================================================== */}
-      <ShopTheLook looks={buildEntrance(products)} />
+      <DiscoverIdentity looks={buildEntrance(products)} />
       
       {/* =====================================================
           TRUST BAR
