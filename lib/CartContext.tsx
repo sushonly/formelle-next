@@ -3,6 +3,7 @@ import { track, gaItem } from '@/lib/analytics'
 import { createContext, useContext, useEffect, useState, ReactNode } from 'react'
 import { supabase } from '@/lib/supabase'
 import { sessionId } from '@/lib/funnel'
+import { playBagDrop } from '@/lib/bagDrop'
 
 export interface CartItem {
   key: string
@@ -21,6 +22,7 @@ interface CartContextType {
   subtotal: number
   isOpen: boolean
   addItem: (item: Omit<CartItem, 'key' | 'qty'>) => void
+  addLook: (pieces: Omit<CartItem, 'key' | 'qty'>[], closingLine: string) => void
   removeItem: (key: string) => void
   clearCart: () => void
   openCart: () => void
@@ -32,14 +34,14 @@ const STORAGE_KEY = 'formelle_cart'
 const CART_DAYS = 20 // a saved bag is kept for 20 days
 
 // Saves an add-to-bag to Supabase for product and size demand. Never blocks the cart.
-function logCartEvent(item: { id: number; name: string; size: string; price: number }) {
+function logCartEvent(item: { id: number; name: string; size: string; price: number }, section = '') {
   supabase.from('cart_events').insert([{
     session_id: sessionId(),
     product_id: item.id,
     product_name: item.name,
     size: item.size,
     price: item.price,
-    source_page: typeof window !== 'undefined' ? window.location.pathname : null,
+    source_page: typeof window !== 'undefined' ? window.location.pathname + section : null,
   }]).then(() => {}, () => {})
 }
 
@@ -69,10 +71,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
     } catch {}
   }, [items, loaded])
 
-  function addItem(item: Omit<CartItem, 'key' | 'qty'>) {
+  function put(item: Omit<CartItem, 'key' | 'qty'>, section?: string) {
     const key = `${item.id}-${item.size}`
     track('add_to_cart', { currency: 'INR', value: item.price, items: [gaItem(item)] })
-       logCartEvent(item)
+    logCartEvent(item, section)
     setItems(prev => {
       const existing = prev.find(i => i.key === key)
       if (existing) {
@@ -80,7 +82,18 @@ export function CartProvider({ children }: { children: ReactNode }) {
       }
       return [...prev, { ...item, key, qty: 1 }]
     })
-        setIsOpen(true) // open the bag so the next step (Checkout) is in front of her
+  }
+
+  function addItem(item: Omit<CartItem, 'key' | 'qty'>) {
+    put(item)
+    setIsOpen(true) // open the bag so the next step (Checkout) is in front of her
+  }
+
+  // The Entrance: the pieces drop into the white bag one after another, then the bag opens.
+  // They are in the bag from the first moment, so nothing is lost if she skips or leaves.
+  function addLook(pieces: Omit<CartItem, 'key' | 'qty'>[], closingLine: string) {
+    pieces.forEach(p => put(p, '#shop-the-look'))
+    playBagDrop(pieces, () => setIsOpen(true), closingLine)
   }
 
   function removeItem(key: string) {
@@ -98,7 +111,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const subtotal = items.reduce((sum, i) => sum + i.price * i.qty, 0)
 
   return (
-    <CartContext.Provider value={{ items, itemCount, subtotal, isOpen, addItem, removeItem, clearCart, openCart, closeCart }}>
+    <CartContext.Provider value={{ items, itemCount, subtotal, isOpen, addItem, addLook, removeItem, clearCart, openCart, closeCart }}>
       {children}
     </CartContext.Provider>
   )

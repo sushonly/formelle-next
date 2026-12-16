@@ -5,8 +5,8 @@ import ProductRail from '@/components/ProductRail'
 import TestimonialsRail from '@/components/TestimonialsRail'
 import FaqSection from '@/components/FaqSection'
 import Link from 'next/link'
-import IdentityBrief, { type BriefLook } from '@/components/IdentityBrief'
-import { getAllLooks, lookTitle } from '@/lib/looks'
+import ShopTheLook from '@/components/ShopTheLook'
+import { buildEntrance } from '@/lib/entrance'
 import type { Metadata } from 'next'
 import Img from '@/components/Img'
 import { JsonLd, faqSchema, organizationSchema, websiteSchema } from '@/lib/seo'
@@ -38,19 +38,6 @@ async function getTestimonials() {
 export default async function HomePage() {
   const products = await getProducts()
   const testimonials = await getTestimonials()
-    const looks = await getAllLooks()
-
-  // Up to 2 looks per identity for the "How do you want to show up?" section
-  const looksByIdentity: Record<string, BriefLook[]> = {}
-  for (const look of looks) {
-    const image = look.hero_image || look.products[0]?.images?.[0] || null
-    for (const id of look.identities) {
-      if (!looksByIdentity[id]) looksByIdentity[id] = []
-      if (looksByIdentity[id].length < 2) looksByIdentity[id].push({ slug: look.slug, title: lookTitle(look), image })
-    }
-  }
-  
-
   const bestsellers = products.filter(p => p.is_bestseller)
   const newArrivals = products.filter(p => (p.tag || '').toLowerCase() === 'new')
 
@@ -83,21 +70,21 @@ export default async function HomePage() {
       </section>
       
       {/* =====================================================
-          IDENTITY — HOW DO YOU WANT TO SHOW UP?
+          THE ENTRANCE — SHOP THE LOOK, BY HOW SHE WANTS TO SHOW UP
       ===================================================== */}
-      <IdentityBrief looksByIdentity={looksByIdentity} />
+      <ShopTheLook looks={buildEntrance(products)} />
       
       {/* =====================================================
           TRUST BAR
       ===================================================== */}
-      <div style={{ background: 'var(--parchment)', borderTop: '0.5px solid rgba(17,17,17,0.08)', borderBottom: '0.5px solid rgba(17,17,17,0.08)', display: 'grid', gridTemplateColumns: 'repeat(4,1fr)' }}>
+      <div className="trust-bar">
     {[
   ['Designed for Indian Women', 'Proportions that work with you'],
   ['Inclusive Sizing', 'XS–XXXL'],
   ['Concierge Order', 'Order via WhatsApp'],
   ['Free Returns', 'Within 3 days'],
-].map(([title, sub], i) => (
-          <div key={title} style={{ padding: '20px 24px', textAlign: 'center', borderRight: i < 3 ? '0.5px solid rgba(17,17,17,0.08)' : 'none' }}>
+].map(([title, sub]) => (
+          <div key={title}>
             <div style={{ fontSize: '8.5px', letterSpacing: '2.5px', textTransform: 'uppercase', fontWeight: 600, color: 'var(--noir)', marginBottom: '4px' }}>{title}</div>
             <div style={{ fontSize: '10px', color: 'rgba(44,44,42,0.5)', fontWeight: 300 }}>{sub}</div>
           </div>

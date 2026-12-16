@@ -13,7 +13,7 @@ const VIEWED_KEY = 'formelle_viewed_product'
 const MIN_TIME_MS = 20000 // she must have been on the site this long
 const REASONS = ['Still deciding', "Didn't find my size", 'Unsure about the fit', 'Price', 'Just browsing', 'Something else']
 // Anything open that she might be in the middle of
-const BUSY = '.cart-overlay, .checkout-overlay, .checkout-modal, .notify-overlay, .sg-overlay'
+const BUSY = '.cart-overlay, .checkout-overlay, .checkout-modal, .notify-overlay, .sg-overlay, .stl-sheet[open], .bagdrop'
 
 const read = (k: string) => { try { return localStorage.getItem(k) } catch { return null } }
 const write = (k: string, v: string) => { try { localStorage.setItem(k, v) } catch { /* private mode */ } }
